@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.45.15.27210",
-      "templateHash": "17062171268740177829"
+      "templateHash": "15554800770346164780"
     }
   },
   "parameters": {
@@ -895,7 +895,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "11056915034010337336"
+              "templateHash": "2052354958178917275"
             }
           },
           "parameters": {
@@ -1019,7 +1019,7 @@
             "otlpHeadersSecretName": "otlp-headers",
             "otlpHeadersSecret": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', variables('otlpHeadersSecretName'), 'value', parameters('otlpHeaders'))))]",
             "otlpHeadersEnv": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', 'Observability__Otlp__Headers', 'secretRef', variables('otlpHeadersSecretName'))))]",
-            "kycScannerEnv": "[if(empty(parameters('kycScannerHost')), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort')))))]"
+            "kycScannerEnv": "[if(or(empty(parameters('kycScannerHost')), empty(parameters('storageAccountName'))), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort'))), createObject('name', 'KycDocuments__Provider', 'value', 'AzureBlob'), createObject('name', 'KycDocuments__ContainerUri', 'value', format('https://{0}.blob.{1}/kyc-documents', parameters('storageAccountName'), environment().suffixes.storage))))]"
           },
           "resources": [
             {
@@ -1206,7 +1206,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "13947493386373003553"
+              "templateHash": "18321012921513966770"
             }
           },
           "parameters": {
@@ -1299,7 +1299,7 @@
             }
           },
           "variables": {
-            "kycScannerSettings": "[if(empty(parameters('kycScannerHost')), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort')))))]"
+            "kycScannerSettings": "[if(or(empty(parameters('kycScannerHost')), empty(parameters('storageAccountName'))), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort'))), createObject('name', 'KycDocuments__Provider', 'value', 'AzureBlob'), createObject('name', 'KycDocuments__ContainerUri', 'value', format('https://{0}.blob.{1}/kyc-documents', parameters('storageAccountName'), environment().suffixes.storage))))]"
           },
           "resources": [
             {
@@ -2014,7 +2014,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "1935997619516606712"
+              "templateHash": "461191183736702430"
             }
           },
           "parameters": {
@@ -2080,6 +2080,28 @@
               "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
               "apiVersion": "2023-01-01",
               "name": "[format('{0}/{1}/{2}', parameters('storageAccountName'), 'default', 'dataprotection-keys')]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('storageAccountName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}/{2}', parameters('storageAccountName'), 'default', 'kyc-documents')]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('storageAccountName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}/{2}', parameters('storageAccountName'), 'default', 'kyc-erasure-ledger')]",
               "properties": {
                 "publicAccess": "None"
               },
