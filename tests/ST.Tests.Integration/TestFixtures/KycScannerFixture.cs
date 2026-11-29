@@ -33,18 +33,39 @@ public sealed class KycScannerFixture : IAsyncLifetime
         var verifier = new ClamAvKycDocumentScanner(Options.Create(new KycDocumentSafetySettings { Host = Host, Port = Port }),
             Options.Create(new KycDocumentStorageSettings()), TimeProvider.System, NullLogger<ClamAvKycDocumentScanner>.Instance);
 
-        while (true)
+        KycScanResult? last = null;
+
+        while (!deadline.IsCancellationRequested)
         {
             using var content = new MemoryStream(new byte[] { 1, 2, 3 });
-            var result = await verifier.ScanAsync(content, deadline.Token);
 
-            if (result.Verdict == KycScanVerdict.Clean)
+            try
+            {
+                last = await verifier.ScanAsync(content, deadline.Token);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
             {
                 break;
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(1), deadline.Token);
+            if (last.Verdict == KycScanVerdict.Clean)
+            {
+                return;
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), deadline.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
+
+        throw new InvalidOperationException(
+            $"The ClamAV fixture never returned a clean scan. Last verdict: {last?.Verdict.ToString() ?? "none"}, reason: {last?.ReasonCode ?? "none"}, "
+            + $"definitions: {last?.Definitions ?? "?"} built {last?.DefinitionsAt?.ToString("u") ?? "?"}. freshclam output:{Environment.NewLine}{update.Stdout}");
     }
 
     public async Task DisposeAsync()
