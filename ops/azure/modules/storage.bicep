@@ -42,6 +42,23 @@ resource dataProtectionContainer 'Microsoft.Storage/storageAccounts/blobServices
   }
 }
 
+// Private KYC evidence originals and the erasure ledger. The API's blob role below covers both.
+resource kycDocumentsContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-01-01' = {
+  parent: blobService
+  name: 'kyc-documents'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource kycErasureLedgerContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-01-01' = {
+  parent: blobService
+  name: 'kyc-erasure-ledger'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
 // Built-in Role ID for "Storage Blob Data Contributor"
 var storageBlobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 

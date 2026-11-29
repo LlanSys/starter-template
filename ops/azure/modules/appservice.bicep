@@ -38,8 +38,8 @@ param otlpEndpoint string = ''
 @secure()
 param otlpHeaders string = ''
 
-// Only the platform stamp configures the scanner; isolated stamps keep the API defaults.
-var kycScannerSettings = empty(kycScannerHost) ? [] : [
+// Only the platform stamp processes KYC evidence: scanner and evidence storage. Isolated stamps keep the API defaults.
+var kycScannerSettings = empty(kycScannerHost) || empty(storageAccountName) ? [] : [
   {
     name: 'KycDocumentSafety__Provider'
     value: 'ClamAv'
@@ -51,6 +51,14 @@ var kycScannerSettings = empty(kycScannerHost) ? [] : [
   {
     name: 'KycDocumentSafety__Port'
     value: string(kycScannerPort)
+  }
+  {
+    name: 'KycDocuments__Provider'
+    value: 'AzureBlob'
+  }
+  {
+    name: 'KycDocuments__ContainerUri'
+    value: 'https://${storageAccountName}.blob.${environment().suffixes.storage}/kyc-documents'
   }
 ]
 
