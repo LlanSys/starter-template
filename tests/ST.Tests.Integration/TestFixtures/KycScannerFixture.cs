@@ -25,9 +25,34 @@ public sealed class KycScannerFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
+
+        // The definitions download is the slow, network-bound step (the mirror throttles shared CI
+        // runners), so it gets its own budget and a retry instead of sharing the scan deadline.
+        ExecResult update = default;
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            using var downloadDeadline = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+            try
+            {
+                update = await _container.ExecAsync(new[] { "freshclam", "--stdout" }, downloadDeadline.Token);
+            }
+            catch (OperationCanceledException) when (downloadDeadline.IsCancellationRequested)
+            {
+                update = new ExecResult(string.Empty, "freshclam timed out after 8 minutes.", -1);
+            }
+
+            if (update.ExitCode == 0)
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(15 * attempt));
+        }
+
+        Assert.True(update.ExitCode == 0,
+            $"The synthetic scanner fixture requires current antivirus definitions. freshclam: {update.Stderr}{Environment.NewLine}{update.Stdout}");
+
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        var update = await _container.ExecAsync(new[] { "freshclam", "--stdout" }, deadline.Token);
-        Assert.True(update.ExitCode == 0, "The synthetic scanner fixture requires current antivirus definitions.");
         var reload = await _container.ExecAsync(new[] { "clamdscan", "--reload" }, deadline.Token);
         Assert.Equal(0, reload.ExitCode);
         var verifier = new ClamAvKycDocumentScanner(Options.Create(new KycDocumentSafetySettings { Host = Host, Port = Port }),
