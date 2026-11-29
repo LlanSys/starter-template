@@ -22,12 +22,37 @@ param storageAccountName string = ''
 @description('The versionless Key Vault key identifier used to encrypt Data Protection keys.')
 param dataProtectionKeyIdentifier string = ''
 
+@description('Delegated subnet for the API regional VNet integration, so it can reach the private KYC scanner.')
+param apiSubnetId string = ''
+
+@description('Private address of the ClamAV scanner used for KYC uploads. Empty for isolated stamps, which never process the KYC queue.')
+param kycScannerHost string = ''
+
+@description('Port of the ClamAV scanner.')
+param kycScannerPort int = 3310
+
 @description('The Grafana Cloud OTLP endpoint.')
 param otlpEndpoint string = ''
 
 @description('The Grafana Cloud OTLP headers.')
 @secure()
 param otlpHeaders string = ''
+
+// Only the platform stamp configures the scanner; isolated stamps keep the API defaults.
+var kycScannerSettings = empty(kycScannerHost) ? [] : [
+  {
+    name: 'KycDocumentSafety__Provider'
+    value: 'ClamAv'
+  }
+  {
+    name: 'KycDocumentSafety__Host'
+    value: kycScannerHost
+  }
+  {
+    name: 'KycDocumentSafety__Port'
+    value: string(kycScannerPort)
+  }
+]
 
 resource appServicePlan 'Microsoft.Web/serverfarms@2022-09-01' = {
   name: appServicePlanName
@@ -51,10 +76,12 @@ resource apiApp 'Microsoft.Web/sites@2022-09-01' = {
   }
   properties: {
     serverFarmId: appServicePlan.id
+    // Private (RFC 1918) traffic, including the scanner, goes through the VNet; public traffic is unchanged.
+    virtualNetworkSubnetId: empty(apiSubnetId) ? null : apiSubnetId
     siteConfig: {
       linuxFxVersion: 'DOTNETCORE|10.0'
       alwaysOn: true
-      appSettings: [
+      appSettings: concat([
         {
           name: 'DatabaseSettings__Provider'
           value: databaseProvider
@@ -103,7 +130,7 @@ resource apiApp 'Microsoft.Web/sites@2022-09-01' = {
           name: 'Observability__Otlp__Headers'
           value: otlpHeaders
         }
-      ]
+      ], kycScannerSettings)
     }
   }
 }

@@ -36,6 +36,15 @@ param dataProtectionKeyIdentifier string = ''
 @description('Creates or repairs the public bootstrap Container Apps. Set to false after the first successful deployment so infrastructure-only runs do not replace deployed application revisions.')
 param manageContainerApps bool = true
 
+@description('Subnet that joins the environment to the virtual network, so apps can reach the private KYC scanner.')
+param infrastructureSubnetId string = ''
+
+@description('Private address of the ClamAV scanner used for KYC uploads. Empty for isolated stamps, which never process the KYC queue.')
+param kycScannerHost string = ''
+
+@description('Port of the ClamAV scanner.')
+param kycScannerPort int = 3310
+
 @description('The Grafana Cloud OTLP endpoint.')
 param otlpEndpoint string = ''
 
@@ -60,11 +69,33 @@ var otlpHeadersEnv = empty(otlpHeaders) ? [] : [
   }
 ]
 
+// Only the platform stamp configures the scanner; isolated stamps keep the API defaults.
+var kycScannerEnv = empty(kycScannerHost) ? [] : [
+  {
+    name: 'KycDocumentSafety__Provider'
+    value: 'ClamAv'
+  }
+  {
+    name: 'KycDocumentSafety__Host'
+    value: kycScannerHost
+  }
+  {
+    name: 'KycDocumentSafety__Port'
+    value: string(kycScannerPort)
+  }
+]
+
 // Container Apps Environment
 resource containerAppEnv 'Microsoft.App/managedEnvironments@2023-05-01' = {
   name: environmentName
   location: location
   properties: {
+    // Apps keep public ingress; the VNet only gives them a private route to the scanner.
+    // Azure cannot add a VNet to an existing environment: delete and recreate it (see the checklist doc).
+    vnetConfiguration: empty(infrastructureSubnetId) ? null : {
+      infrastructureSubnetId: infrastructureSubnetId
+      internal: false
+    }
     // A null destination is Azure's "none": platform logs are not stored.
     appLogsConfiguration: platformLogsToLogAnalytics ? {
       destination: 'log-analytics'
@@ -149,7 +180,7 @@ resource apiApp 'Microsoft.App/containerApps@2023-05-01' = if (manageContainerAp
               name: 'Observability__Otlp__Endpoint'
               value: otlpEndpoint
             }
-          ], otlpHeadersEnv)
+          ], otlpHeadersEnv, kycScannerEnv)
           resources: {
             cpu: json('0.5')
             memory: '1.0Gi'
