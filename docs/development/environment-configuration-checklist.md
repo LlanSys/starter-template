@@ -374,6 +374,13 @@ Follow [Azure CI/CD Configuration](azure-cicd-configuration.md) for the complete
 
 Configure `KycDocumentSafety` for the central API host. Local native defaults are `localhost:13315`; Compose supplies private `clamav:3310`. Keep the host port loopback-only, persistent current signatures, UTC, encrypted/limit alerts and fail-closed outcomes. The platform-owning runtime processes the queue; dedicated customer runtimes cannot claim it. A deployed storage container alone does not provide scanning. Review [configuration, upgrade and failure handling](account-admission-and-kyc-safety.md) before deploying or renaming a downstream application.
 
+The DigitalOcean App Platform specs (`ops/digitalocean/app*.yaml`) include a private `clamav` service on internal port 3310 and point the API at `clamav:3310`. App Platform has no persistent volumes, so each scanner start downloads definitions before it reports healthy. The platform Azure template (`ops/azure/main.bicep`) provisions a virtual network and a private ClamAV container instance (`modules/network.bicep`, `modules/clamav.bicep`) with definitions on its own Azure Files share, joins the Container Apps environment or the API App Service to that network, and sets `KycDocumentSafety__Host`/`__Port` to the scanner's private IP (output `kycScannerHost`). Isolated stamps get neither, because they never process the KYC queue.
+
+Existing platform deployments need two manual steps, because Azure cannot add a VNet to an existing Container Apps environment and infrastructure-only runs (`manageContainerApps=false`) do not touch app settings:
+
+- Container Apps: delete the existing environment and its apps, then provision with `manage_container_apps=true` and redeploy the images.
+- Otherwise, after provisioning, set the scanner on the running API: `az containerapp update -n <prefix>-api -g <rg> --set-env-vars KycDocumentSafety__Provider=ClamAv KycDocumentSafety__Host=<kycScannerHost> KycDocumentSafety__Port=3310`.
+
 ## Tenant frontend addresses
 
 Configure `Tenant:CentralFrontendOrigins` for shared frontend entry points, register each unique company app address in Control Panel > Tenants > App Address, and apply both-provider ControlPlane migration parity. DNS/TLS/ingress must serve the mapped origin. Validate frontend metadata against the signed tenant; it grants no authority. Follow the [company address checklist](tenant-branding-and-sign-in.md#company-app-addresses).

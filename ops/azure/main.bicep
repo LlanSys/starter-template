@@ -73,6 +73,9 @@ var redisName = '${resourcePrefix}-redis-${uniqueString(resourceGroup().id)}'
 var appInsightsName = '${resourcePrefix}-ai-${uniqueString(resourceGroup().id)}'
 var keyVaultName = take('${resourcePrefix}kv${uniqueString(resourceGroup().id)}', 24)
 var keyVaultUri = 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/'
+var virtualNetworkName = '${resourcePrefix}-vnet-${uniqueString(resourceGroup().id)}'
+var kycScannerName = '${resourcePrefix}-clamav-${uniqueString(resourceGroup().id)}'
+var kycScannerStorageName = take('${resourcePrefix}av${uniqueString(resourceGroup().id)}', 24)
 var storageAccountName = take('${resourcePrefix}st${uniqueString(resourceGroup().id)}', 24)
 #disable-next-line BCP318
 var apiPrincipalId = deploymentTarget == 'container-apps' ? (containerApps.outputs.?apiPrincipalId ?? '') : (appService.outputs.?apiPrincipalId ?? '')
@@ -147,6 +150,26 @@ var databaseNames = [
   // </db:PostgreSql>
 ]
 
+// Private network for the KYC scanner. The web apps stay public; only the scanner is private.
+module network 'modules/network.bicep' = {
+  name: 'networkDeploy'
+  params: {
+    virtualNetworkName: virtualNetworkName
+    location: location
+  }
+}
+
+// ClamAV for KYC uploads: private IP only, definitions on an Azure Files share in the shared storage account.
+module kycScanner 'modules/clamav.bicep' = {
+  name: 'kycScannerDeploy'
+  params: {
+    containerGroupName: kycScannerName
+    location: location
+    subnetId: network.outputs.scannerSubnetId
+    storageAccountName: kycScannerStorageName
+  }
+}
+
 module logAnalytics 'modules/loganalytics.bicep' = if (useAzureMonitor) {
   name: 'logAnalyticsDeploy'
   params: {
@@ -170,6 +193,9 @@ module containerApps 'modules/containerapps.bicep' = if (deploymentTarget == 'co
     storageAccountName: storageAccountName
     dataProtectionKeyIdentifier: '${keyVaultUri}keys/dataprotection'
     manageContainerApps: manageContainerApps
+    infrastructureSubnetId: network.outputs.containerAppsSubnetId
+    kycScannerHost: kycScanner.outputs.host
+    kycScannerPort: kycScanner.outputs.port
     otlpEndpoint: otlpEndpoint
     otlpHeaders: otlpHeaders
   }
@@ -186,6 +212,9 @@ module appService 'modules/appservice.bicep' = if (deploymentTarget == 'app-serv
     keyVaultUri: keyVaultUri
     storageAccountName: storageAccountName
     dataProtectionKeyIdentifier: '${keyVaultUri}keys/dataprotection'
+    apiSubnetId: network.outputs.appServiceSubnetId
+    kycScannerHost: kycScanner.outputs.host
+    kycScannerPort: kycScanner.outputs.port
     otlpEndpoint: otlpEndpoint
     otlpHeaders: otlpHeaders
   }
@@ -270,3 +299,4 @@ output databaseName string = join(databaseNames, '')
 output apiHost string = deploymentTarget == 'container-apps' ? (containerApps.outputs.?apiFqdn ?? '') : (appService.outputs.?apiDefaultHostName ?? '')
 #disable-next-line BCP318
 output uiHost string = deploymentTarget == 'container-apps' ? (containerApps.outputs.?uiFqdn ?? '') : (appService.outputs.?uiDefaultHostName ?? '')
+output kycScannerHost string = kycScanner.outputs.host

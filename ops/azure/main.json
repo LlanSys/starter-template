@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.45.15.27210",
-      "templateHash": "12621773653650948098"
+      "templateHash": "17062171268740177829"
     }
   },
   "parameters": {
@@ -115,6 +115,9 @@
     "appInsightsName": "[format('{0}-ai-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
     "keyVaultName": "[take(format('{0}kv{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 24)]",
     "keyVaultUri": "[format('https://{0}{1}/', variables('keyVaultName'), environment().suffixes.keyvaultDns)]",
+    "virtualNetworkName": "[format('{0}-vnet-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
+    "kycScannerName": "[format('{0}-clamav-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
+    "kycScannerStorageName": "[take(format('{0}av{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 24)]",
     "storageAccountName": "[take(format('{0}st{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 24)]",
     "serviceBusName": "[format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]",
     "communicationServiceName": "[format('{0}-email-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id))]"
@@ -400,6 +403,364 @@
       }
     },
     {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "networkDeploy",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "virtualNetworkName": {
+            "value": "[variables('virtualNetworkName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.45.15.27210",
+              "templateHash": "14309981599693323914"
+            }
+          },
+          "parameters": {
+            "virtualNetworkName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the virtual network that keeps the KYC scanner private."
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Location for all resources."
+              }
+            },
+            "addressPrefix": {
+              "type": "string",
+              "defaultValue": "10.40.0.0/16",
+              "metadata": {
+                "description": "Address space of the virtual network."
+              }
+            }
+          },
+          "variables": {
+            "containerAppsSubnetName": "container-apps",
+            "appServiceSubnetName": "app-service",
+            "scannerSubnetName": "kyc-scanner"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/virtualNetworks",
+              "apiVersion": "2023-09-01",
+              "name": "[parameters('virtualNetworkName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "addressSpace": {
+                  "addressPrefixes": [
+                    "[parameters('addressPrefix')]"
+                  ]
+                },
+                "subnets": [
+                  {
+                    "name": "[variables('containerAppsSubnetName')]",
+                    "properties": {
+                      "addressPrefix": "[cidrSubnet(parameters('addressPrefix'), 23, 0)]"
+                    }
+                  },
+                  {
+                    "name": "[variables('appServiceSubnetName')]",
+                    "properties": {
+                      "addressPrefix": "[cidrSubnet(parameters('addressPrefix'), 24, 2)]",
+                      "delegations": [
+                        {
+                          "name": "app-service",
+                          "properties": {
+                            "serviceName": "Microsoft.Web/serverFarms"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "[variables('scannerSubnetName')]",
+                    "properties": {
+                      "addressPrefix": "[cidrSubnet(parameters('addressPrefix'), 24, 3)]",
+                      "delegations": [
+                        {
+                          "name": "container-instances",
+                          "properties": {
+                            "serviceName": "Microsoft.ContainerInstance/containerGroups"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "outputs": {
+            "containerAppsSubnetId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), variables('containerAppsSubnetName'))]"
+            },
+            "appServiceSubnetId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), variables('appServiceSubnetName'))]"
+            },
+            "scannerSubnetId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), variables('scannerSubnetName'))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "kycScannerDeploy",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "containerGroupName": {
+            "value": "[variables('kycScannerName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "subnetId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'networkDeploy'), '2025-04-01').outputs.scannerSubnetId.value]"
+          },
+          "storageAccountName": {
+            "value": "[variables('kycScannerStorageName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.45.15.27210",
+              "templateHash": "8832475973183343106"
+            }
+          },
+          "parameters": {
+            "containerGroupName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the ClamAV container group."
+              }
+            },
+            "location": {
+              "type": "string",
+              "defaultValue": "[resourceGroup().location]",
+              "metadata": {
+                "description": "Location for all resources."
+              }
+            },
+            "subnetId": {
+              "type": "string",
+              "metadata": {
+                "description": "Delegated subnet that gives the scanner a private IP. The scanner has no public address."
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Storage account created for the persistent definitions share. It holds no customer data."
+              }
+            },
+            "image": {
+              "type": "string",
+              "defaultValue": "clamav/clamav:1.5.4",
+              "metadata": {
+                "description": "ClamAV image. Keep it in step with ops/local/docker-compose.yml and the integration-test fixture."
+              }
+            }
+          },
+          "variables": {
+            "definitionsShareName": "clamav-definitions"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-01-01",
+              "name": "[parameters('storageAccountName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "allowBlobPublicAccess": false,
+                "minimumTlsVersion": "TLS1_2",
+                "supportsHttpsTrafficOnly": true
+              }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/fileServices",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}', parameters('storageAccountName'), 'default')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/fileServices/shares",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}/{2}', parameters('storageAccountName'), 'default', variables('definitionsShareName'))]",
+              "properties": {
+                "shareQuota": 5
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/fileServices', parameters('storageAccountName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.ContainerInstance/containerGroups",
+              "apiVersion": "2023-05-01",
+              "name": "[parameters('containerGroupName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "osType": "Linux",
+                "restartPolicy": "Always",
+                "subnetIds": [
+                  {
+                    "id": "[parameters('subnetId')]"
+                  }
+                ],
+                "ipAddress": {
+                  "type": "Private",
+                  "ports": [
+                    {
+                      "protocol": "TCP",
+                      "port": 3310
+                    }
+                  ]
+                },
+                "containers": [
+                  {
+                    "name": "clamav",
+                    "properties": {
+                      "image": "[parameters('image')]",
+                      "ports": [
+                        {
+                          "protocol": "TCP",
+                          "port": 3310
+                        }
+                      ],
+                      "environmentVariables": [
+                        {
+                          "name": "TZ",
+                          "value": "UTC"
+                        },
+                        {
+                          "name": "CLAMAV_NO_FRESHCLAMD",
+                          "value": "false"
+                        },
+                        {
+                          "name": "CLAMD_CONF_StreamMaxLength",
+                          "value": "11M"
+                        },
+                        {
+                          "name": "CLAMD_CONF_MaxFileSize",
+                          "value": "11M"
+                        },
+                        {
+                          "name": "CLAMD_CONF_MaxScanSize",
+                          "value": "50M"
+                        },
+                        {
+                          "name": "CLAMD_CONF_MaxThreads",
+                          "value": "2"
+                        },
+                        {
+                          "name": "CLAMD_CONF_ConcurrentDatabaseReload",
+                          "value": "false"
+                        },
+                        {
+                          "name": "CLAMD_CONF_AlertEncrypted",
+                          "value": "true"
+                        },
+                        {
+                          "name": "CLAMD_CONF_AlertExceedsMax",
+                          "value": "true"
+                        }
+                      ],
+                      "resources": {
+                        "requests": {
+                          "cpu": 1,
+                          "memoryInGB": 3
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "definitions",
+                          "mountPath": "/var/lib/clamav"
+                        }
+                      ],
+                      "readinessProbe": {
+                        "exec": {
+                          "command": [
+                            "clamdscan",
+                            "--ping",
+                            "1"
+                          ]
+                        },
+                        "initialDelaySeconds": 60,
+                        "periodSeconds": 30,
+                        "failureThreshold": 10
+                      }
+                    }
+                  }
+                ],
+                "volumes": [
+                  {
+                    "name": "definitions",
+                    "azureFile": {
+                      "shareName": "[variables('definitionsShareName')]",
+                      "storageAccountName": "[parameters('storageAccountName')]",
+                      "storageAccountKey": "[listKeys(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), '2023-01-01').keys[0].value]"
+                    }
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/fileServices/shares', parameters('storageAccountName'), 'default', variables('definitionsShareName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "host": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.ContainerInstance/containerGroups', parameters('containerGroupName')), '2023-05-01').ipAddress.ip]"
+            },
+            "port": {
+              "type": "int",
+              "value": 3310
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'networkDeploy')]"
+      ]
+    },
+    {
       "condition": "[variables('useAzureMonitor')]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
@@ -511,6 +872,15 @@
           "manageContainerApps": {
             "value": "[parameters('manageContainerApps')]"
           },
+          "infrastructureSubnetId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'networkDeploy'), '2025-04-01').outputs.containerAppsSubnetId.value]"
+          },
+          "kycScannerHost": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy'), '2025-04-01').outputs.host.value]"
+          },
+          "kycScannerPort": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy'), '2025-04-01').outputs.port.value]"
+          },
           "otlpEndpoint": {
             "value": "[parameters('otlpEndpoint')]"
           },
@@ -525,7 +895,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "1956049201081586876"
+              "templateHash": "11056915034010337336"
             }
           },
           "parameters": {
@@ -609,6 +979,27 @@
                 "description": "Creates or repairs the public bootstrap Container Apps. Set to false after the first successful deployment so infrastructure-only runs do not replace deployed application revisions."
               }
             },
+            "infrastructureSubnetId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Subnet that joins the environment to the virtual network, so apps can reach the private KYC scanner."
+              }
+            },
+            "kycScannerHost": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Private address of the ClamAV scanner used for KYC uploads. Empty for isolated stamps, which never process the KYC queue."
+              }
+            },
+            "kycScannerPort": {
+              "type": "int",
+              "defaultValue": 3310,
+              "metadata": {
+                "description": "Port of the ClamAV scanner."
+              }
+            },
             "otlpEndpoint": {
               "type": "string",
               "defaultValue": "",
@@ -627,7 +1018,8 @@
           "variables": {
             "otlpHeadersSecretName": "otlp-headers",
             "otlpHeadersSecret": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', variables('otlpHeadersSecretName'), 'value', parameters('otlpHeaders'))))]",
-            "otlpHeadersEnv": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', 'Observability__Otlp__Headers', 'secretRef', variables('otlpHeadersSecretName'))))]"
+            "otlpHeadersEnv": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', 'Observability__Otlp__Headers', 'secretRef', variables('otlpHeadersSecretName'))))]",
+            "kycScannerEnv": "[if(empty(parameters('kycScannerHost')), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort')))))]"
           },
           "resources": [
             {
@@ -636,6 +1028,7 @@
               "name": "[parameters('environmentName')]",
               "location": "[parameters('location')]",
               "properties": {
+                "vnetConfiguration": "[if(empty(parameters('infrastructureSubnetId')), null(), createObject('infrastructureSubnetId', parameters('infrastructureSubnetId'), 'internal', false()))]",
                 "appLogsConfiguration": "[if(parameters('platformLogsToLogAnalytics'), createObject('destination', 'log-analytics', 'logAnalyticsConfiguration', createObject('customerId', parameters('logAnalyticsCustomerId'), 'sharedKey', parameters('logAnalyticsSharedKey'))), createObject('destination', null()))]"
               }
             },
@@ -663,7 +1056,7 @@
                     {
                       "name": "api",
                       "image": "mcr.microsoft.com/dotnet/samples:aspnetapp",
-                      "env": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint'))), variables('otlpHeadersEnv'))]",
+                      "env": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint'))), variables('otlpHeadersEnv'), variables('kycScannerEnv'))]",
                       "resources": {
                         "cpu": "[json('0.5')]",
                         "memory": "1.0Gi"
@@ -750,7 +1143,9 @@
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.Resources/deployments', 'logAnalyticsDeploy')]"
+        "[resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy')]",
+        "[resourceId('Microsoft.Resources/deployments', 'logAnalyticsDeploy')]",
+        "[resourceId('Microsoft.Resources/deployments', 'networkDeploy')]"
       ]
     },
     {
@@ -788,6 +1183,15 @@
           "dataProtectionKeyIdentifier": {
             "value": "[format('{0}keys/dataprotection', variables('keyVaultUri'))]"
           },
+          "apiSubnetId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'networkDeploy'), '2025-04-01').outputs.appServiceSubnetId.value]"
+          },
+          "kycScannerHost": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy'), '2025-04-01').outputs.host.value]"
+          },
+          "kycScannerPort": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy'), '2025-04-01').outputs.port.value]"
+          },
           "otlpEndpoint": {
             "value": "[parameters('otlpEndpoint')]"
           },
@@ -802,7 +1206,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "13851504925397122616"
+              "templateHash": "13947493386373003553"
             }
           },
           "parameters": {
@@ -858,6 +1262,27 @@
                 "description": "The versionless Key Vault key identifier used to encrypt Data Protection keys."
               }
             },
+            "apiSubnetId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Delegated subnet for the API regional VNet integration, so it can reach the private KYC scanner."
+              }
+            },
+            "kycScannerHost": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Private address of the ClamAV scanner used for KYC uploads. Empty for isolated stamps, which never process the KYC queue."
+              }
+            },
+            "kycScannerPort": {
+              "type": "int",
+              "defaultValue": 3310,
+              "metadata": {
+                "description": "Port of the ClamAV scanner."
+              }
+            },
             "otlpEndpoint": {
               "type": "string",
               "defaultValue": "",
@@ -872,6 +1297,9 @@
                 "description": "The Grafana Cloud OTLP headers."
               }
             }
+          },
+          "variables": {
+            "kycScannerSettings": "[if(empty(parameters('kycScannerHost')), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort')))))]"
           },
           "resources": [
             {
@@ -899,59 +1327,11 @@
               },
               "properties": {
                 "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]",
+                "virtualNetworkSubnetId": "[if(empty(parameters('apiSubnetId')), null(), parameters('apiSubnetId'))]",
                 "siteConfig": {
                   "linuxFxVersion": "DOTNETCORE|10.0",
                   "alwaysOn": true,
-                  "appSettings": [
-                    {
-                      "name": "DatabaseSettings__Provider",
-                      "value": "[parameters('databaseProvider')]"
-                    },
-                    {
-                      "name": "KeyVault__Uri",
-                      "value": "[parameters('keyVaultUri')]"
-                    },
-                    {
-                      "name": "ProfileImageStorage__AzureBlob__ContainerUri",
-                      "value": "[if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))]"
-                    },
-                    {
-                      "name": "ProfileImageStorage__Provider",
-                      "value": "AzureBlob"
-                    },
-                    {
-                      "name": "DataProtection__BlobKeyUri",
-                      "value": "[if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))]"
-                    },
-                    {
-                      "name": "DataProtection__KeyEncryptionMode",
-                      "value": "KeyVault"
-                    },
-                    {
-                      "name": "DataProtection__KeyVaultKeyIdentifier",
-                      "value": "[parameters('dataProtectionKeyIdentifier')]"
-                    },
-                    {
-                      "name": "CacheSettings__Provider",
-                      "value": "Auto"
-                    },
-                    {
-                      "name": "AllowedOrigins__0",
-                      "value": "[format('https://{0}.azurewebsites.net', parameters('uiAppName'))]"
-                    },
-                    {
-                      "name": "Messaging__Transport",
-                      "value": "AzureServiceBus"
-                    },
-                    {
-                      "name": "Observability__Otlp__Endpoint",
-                      "value": "[parameters('otlpEndpoint')]"
-                    },
-                    {
-                      "name": "Observability__Otlp__Headers",
-                      "value": "[parameters('otlpHeaders')]"
-                    }
-                  ]
+                  "appSettings": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.azurewebsites.net', parameters('uiAppName'))), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint')), createObject('name', 'Observability__Otlp__Headers', 'value', parameters('otlpHeaders'))), variables('kycScannerSettings'))]"
                 }
               },
               "dependsOn": [
@@ -1004,7 +1384,11 @@
             }
           }
         }
-      }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy')]",
+        "[resourceId('Microsoft.Resources/deployments', 'networkDeploy')]"
+      ]
     },
     {
       "condition": "[empty(parameters('azureCacheConnectionString'))]",
@@ -1749,6 +2133,10 @@
     "uiHost": {
       "type": "string",
       "value": "[if(equals(parameters('deploymentTarget'), 'container-apps'), coalesce(tryGet(tryGet(reference(resourceId('Microsoft.Resources/deployments', 'acaDeploy'), '2025-04-01').outputs, 'uiFqdn'), 'value'), ''), coalesce(tryGet(tryGet(reference(resourceId('Microsoft.Resources/deployments', 'appServiceDeploy'), '2025-04-01').outputs, 'uiDefaultHostName'), 'value'), ''))]"
+    },
+    "kycScannerHost": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'kycScannerDeploy'), '2025-04-01').outputs.host.value]"
     }
   }
 }
