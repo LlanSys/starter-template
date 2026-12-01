@@ -48,7 +48,7 @@ services:
       - key: ProfileImageStorage__S3__PublicBaseUrl
         value: REPLACE_WITH_SPACES_PUBLIC_URL
       - key: Observability__Otlp__Endpoint
-        value: https://otlp.nr-data.net:4317
+        value: https://otlp.nr-data.net:4318
       - key: Observability__Otlp__Headers
         type: SECRET
         value: api-key=REPLACE_WITH_NEW_RELIC_LICENSE_KEY
