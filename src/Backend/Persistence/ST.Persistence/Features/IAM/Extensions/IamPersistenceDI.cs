@@ -63,8 +63,8 @@ public static class IamPersistenceDI
             }
             // </db:SqlServer>
 
-            // Enable sensitive data logging only in non-production environments for diagnostics
-            if (environment?.IsDevelopment() == true || environment?.IsStaging() == true)
+            // SQL parameter values are personal data; log them only on an explicit Development opt-in.
+            if (ST.Persistence.Common.SensitiveDataLogging.IsEnabled(configuration, environment))
             {
                 options.EnableSensitiveDataLogging();
             }
