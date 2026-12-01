@@ -193,6 +193,40 @@ public sealed class ApplicationLayerTests
     }
 
     [Fact]
+    public void Commands_Should_Declare_Cache_Invalidation_Or_None()
+    {
+        // A command that changes data behind a cached query must invalidate it; every other command says so
+        // explicitly, so a new command cannot silently leave stale cached reads.
+        var undeclared = Types.InAssembly(AssemblyReferences.Application)
+            .That()
+            .ImplementInterface(typeof(IRequest<>))
+            .And()
+            .HaveNameEndingWith("Command")
+            .GetTypes()
+            .Where(t => !ImplementsInterface(t, "ST.Application.Contracts.Interfaces.Common.ICacheInvalidatorRequest") &&
+                        !ImplementsInterface(t, "ST.Application.Contracts.Interfaces.Common.INoCacheInvalidation"))
+            .Select(t => t.FullName)
+            .ToList();
+
+        undeclared.Should().BeEmpty(
+            because: "every command must implement ICacheInvalidatorRequest or INoCacheInvalidation. Found: {0}",
+            string.Join(", ", undeclared));
+    }
+
+    [Fact]
+    public void Commands_Should_Not_Declare_Both_Cache_Invalidation_And_None()
+    {
+        var both = Types.InAssembly(AssemblyReferences.Application)
+            .GetTypes()
+            .Where(t => ImplementsInterface(t, "ST.Application.Contracts.Interfaces.Common.ICacheInvalidatorRequest") &&
+                        ImplementsInterface(t, "ST.Application.Contracts.Interfaces.Common.INoCacheInvalidation"))
+            .Select(t => t.FullName)
+            .ToList();
+
+        both.Should().BeEmpty(because: "a command either invalidates cache or declares that it needs none. Found: {0}", string.Join(", ", both));
+    }
+
+    [Fact]
     public void Iam_Application_Artifacts_Should_Reside_In_Approved_Features()
     {
         var applicationRoot = Path.Combine(

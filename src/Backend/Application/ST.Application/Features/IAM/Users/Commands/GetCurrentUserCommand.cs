@@ -1,3 +1,4 @@
+using ST.Application.Contracts.Interfaces.Common;
 using ST.SharedKernel.Features.IAM.Users.Dtos;
 using ST.SharedKernel.Dtos.Common;
 using MediatR;
@@ -7,4 +8,4 @@ using System.Text;
 
 namespace ST.Application.Features.IAM.Users.Commands;
 
-public sealed record GetCurrentUserCommand : IRequest<AppResponse<CurrentUserResponse>>;
+public sealed record GetCurrentUserCommand : IRequest<AppResponse<CurrentUserResponse>>, INoCacheInvalidation;

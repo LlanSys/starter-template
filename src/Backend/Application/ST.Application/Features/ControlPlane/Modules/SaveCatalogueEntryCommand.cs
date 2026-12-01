@@ -1,5 +1,6 @@
+using ST.Application.Contracts.Interfaces.Common;
 using MediatR;
 using ST.SharedKernel.Dtos.Common;
 using ST.SharedKernel.Features.ControlPlane.Modules.Dtos;
 namespace ST.Application.Features.ControlPlane.Modules;
-public sealed record SaveCatalogueEntryCommand(string ModuleKey, Guid? Id, SaveCatalogueEntryRequest Request, string ActorId) : IRequest<AppResponse<CatalogueEntryResponse>>;
+public sealed record SaveCatalogueEntryCommand(string ModuleKey, Guid? Id, SaveCatalogueEntryRequest Request, string ActorId) : IRequest<AppResponse<CatalogueEntryResponse>>, INoCacheInvalidation;

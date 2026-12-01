@@ -15,7 +15,7 @@ public record CompleteTenantProvisioningCommand(
     Guid? OperationId = null,
     bool Succeeded = true,
     string? DatabaseProvider = null,
-    string? ClientOrigin = null) : IRequest<AppResponse<bool>>;
+    string? ClientOrigin = null) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 internal sealed partial class CompleteTenantProvisioningCommandHandler(
     IControlPlaneUnitOfWork unitOfWork,
