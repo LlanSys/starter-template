@@ -18,7 +18,7 @@ public record MigrateTenantStampCommand(
     Guid TenantId,
     Guid NewDeploymentStampId,
     string NewDatabaseConnectionString,
-    string? NewClientOrigin = null) : IRequest<AppResponse<bool>>;
+    string? NewClientOrigin = null) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
 
 
 internal sealed partial class MigrateTenantStampCommandHandler : IRequestHandler<MigrateTenantStampCommand, AppResponse<bool>>

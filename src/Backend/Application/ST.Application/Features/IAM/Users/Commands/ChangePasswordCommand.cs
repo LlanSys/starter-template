@@ -5,4 +5,4 @@ using MediatR;
 
 namespace ST.Application.Features.IAM.Users.Commands;
 
-public sealed record ChangePasswordCommand(ChangePasswordRequest Request) : IRequest<AppResponse<bool>>;
+public sealed record ChangePasswordCommand(ChangePasswordRequest Request) : IRequest<AppResponse<bool>>, INoCacheInvalidation;
