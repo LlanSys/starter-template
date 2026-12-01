@@ -1,0 +1,76 @@
+name: Dependabot Override Cleanup
+
+# Dependabot updates a transitive package under Central Package Management by adding a
+# PackageReference with VersionOverride. This repository disables overrides, so restore fails
+# with NU1013. This workflow strips the override from Dependabot pull requests so the central
+# version in Directory.Packages.props applies instead.
+#
+# pull_request_target runs with a write token and repository secrets. It never builds or runs
+# code from the pull request: it only rewrites project XML and pushes.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-override-cleanup-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  strip-version-overrides:
+    name: Strip VersionOverride from Dependabot changes
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      # A token other than GITHUB_TOKEN is required: pushes made with GITHUB_TOKEN do not
+      # trigger the pull request checks again.
+      FIXUP_TOKEN: ${{ secrets.DEPENDABOT_FIXUP_TOKEN }}
+    steps:
+      - name: Require push token
+        run: |
+          if [ -z "$FIXUP_TOKEN" ]; then
+            echo "::error::Repository secret DEPENDABOT_FIXUP_TOKEN is not set. See docs/development/package-management.md."
+            exit 1
+          fi
+      - name: Checkout pull request branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.DEPENDABOT_FIXUP_TOKEN }}
+          persist-credentials: true
+      - name: Strip VersionOverride
+        id: strip
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git ls-files '*.csproj' '*.props' '*.targets' | xargs -r grep -l 'VersionOverride' || true)
+          for file in "${files[@]}"; do
+            [ "$file" = "Directory.Packages.props" ] && continue
+            echo "Stripping VersionOverride from $file"
+            # Attribute form: <PackageReference Include="X" VersionOverride="1.2.3" />
+            sed -i -E 's/[[:space:]]+VersionOverride="[^"]*"//g' "$file"
+            # Element form: <VersionOverride>1.2.3</VersionOverride>
+            sed -i -E '/^[[:space:]]*<VersionOverride>[^<]*<\/VersionOverride>[[:space:]]*\r?$/d' "$file"
+          done
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Commit and push
+        if: steps.strip.outputs.changed == 'true'
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "fix: drop VersionOverride blocked by central package management"
+          git push origin "HEAD:$HEAD_REF"
