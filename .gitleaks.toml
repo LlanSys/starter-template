@@ -1,0 +1,26 @@
+# Gitleaks rules for the Secret Scan workflow. The default rules apply; add an allowlist entry only for a
+# reviewed, exact, non-secret value (a public identifier or a documented local-only emulator key), scoped
+# to its file and line. Never allowlist a real credential: rotate it and remove it from history instead.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Azure built-in role ID: Key Vault Secrets User"
+condition = "AND"
+paths = ['''^ops/azure/(modules/keyvault\.bicep|main\.json)$''']
+regexTarget = "line"
+regexes = ['''keyVaultSecretsUserRoleId.*4633458b-17de-408a-b874-0445c86b69e6''']
+
+[[allowlists]]
+description = "Prose, not a key: 'MFA/passkey/SSO where configured'"
+condition = "AND"
+paths = ['''^docs/architecture/domain-neutral-refactor-plan\.md$''']
+regexTarget = "line"
+regexes = ['''MFA/passkey/SSO where configured''']
+
+[[allowlists]]
+description = "Documented placeholder value"
+condition = "AND"
+paths = ['''^docs/development/environment-configuration-checklist\.md$''']
+regexTarget = "line"
+regexes = ['''strong-secret>''']
