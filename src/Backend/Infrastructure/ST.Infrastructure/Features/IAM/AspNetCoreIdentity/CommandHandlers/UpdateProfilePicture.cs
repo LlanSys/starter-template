@@ -34,15 +34,35 @@ internal sealed class UpdateProfilePicture(
                 return AppResponses.Failure<ProfilePictureResponse>(validationError);
             }
 
-            var user = await userManager.FindByIdAsync(command.UserId).ConfigureAwait(false);
-            if (user is null)
+            // Inspect the bytes as well as the declared type; a seekable copy lets the signature check rewind.
+            var content = await SeekableAsync(command.Content, cancellationToken).ConfigureAwait(false);
+            Uri profilePictureUrl;
+            AppUser? user;
+            try
             {
-                return AppResponses.Failure<ProfilePictureResponse>("User account was not found.");
-            }
+                if (!await ProfilePictureSignature.MatchesAsync(content, command.ContentType, cancellationToken).ConfigureAwait(false))
+                {
+                    return AppResponses.Failure<ProfilePictureResponse>("Profile picture content is not a valid JPEG, PNG, or WebP image.");
+                }
 
-            var profilePictureUrl = await storage
-                .SaveAsync(command.UserId, command.Content, command.FileName, command.ContentType, cancellationToken)
-                .ConfigureAwait(false);
+                user = await userManager.FindByIdAsync(command.UserId).ConfigureAwait(false);
+                if (user is null)
+                {
+                    return AppResponses.Failure<ProfilePictureResponse>("User account was not found.");
+                }
+
+                profilePictureUrl = await storage
+                    .SaveAsync(command.UserId, content, command.FileName, command.ContentType, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                // The caller owns the original stream; only a buffer created here is released here.
+                if (!ReferenceEquals(content, command.Content))
+                {
+                    await content.DisposeAsync().ConfigureAwait(false);
+                }
+            }
 
             user.SetProfilePicture(timeProvider.GetUtcNow(), profilePictureUrl, command.UpdatedBy);
 
@@ -87,6 +107,20 @@ internal sealed class UpdateProfilePicture(
         }
 
         return null;
+    }
+
+    // Size is already capped by MaxBytes, so buffering a non-seekable upload in memory is bounded.
+    private static async Task<Stream> SeekableAsync(Stream source, CancellationToken cancellationToken)
+    {
+        if (source.CanSeek)
+        {
+            return source;
+        }
+
+        var buffer = new MemoryStream();
+        await source.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+        buffer.Position = 0;
+        return buffer;
     }
 
     private static string FormatBytes(long bytes)

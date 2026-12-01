@@ -41,7 +41,20 @@ internal sealed class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMid
         "secret",
         "secretKey",
         "token",
-        "webhookSigningSecret"
+        "webhookSigningSecret",
+
+        // Personal data. Request bodies reach Seq and file sinks, so identifiers are masked as in PiiDestructuringPolicy.
+        "dateOfBirth",
+        "email",
+        "emailAddress",
+        "identificationNumber",
+        "idNumber",
+        "mobile",
+        "mobileNumber",
+        "nationalId",
+        "phone",
+        "phoneNumber",
+        "userName"
     };
 
     public async Task InvokeAsync(HttpContext context)
@@ -90,7 +103,7 @@ internal sealed class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMid
         await next(context).ConfigureAwait(false);
     }
 
-    private static string RedactRequestBody(string body)
+    internal static string RedactRequestBody(string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
