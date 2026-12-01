@@ -1,0 +1,5 @@
+# Gitleaks rules for the Secret Scan workflow. The default rules apply; add an allowlist entry only for a
+# reviewed, exact, non-secret value (a public identifier or a documented local-only emulator key), scoped
+# to its file and line. Never allowlist a real credential: rotate it and remove it from history instead.
+[extend]
+useDefault = true
