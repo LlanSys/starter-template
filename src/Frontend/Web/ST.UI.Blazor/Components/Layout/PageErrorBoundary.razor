@@ -1,0 +1,90 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+@*
+    Catches errors that escape a page so they show a plain message instead of Blazor's "unhandled error, Reload" bar
+    and a dead page. The layout, menu and sign-in stay usable, and no technical detail is shown.
+    - Passing failures (timeout, lost connection) offer Try Again.
+    - Anything retrying cannot fix is acknowledged with OK, which leaves the broken page for the dashboard.
+    - Faults that need technical attention show a reference that is logged with the full exception.
+    Navigating elsewhere also recovers.
+*@
+<LoggedErrorBoundary @ref="_boundary">
+    <ChildContent>
+        @ChildContent
+    </ChildContent>
+    <ErrorContent Context="exception">
+        @{
+    var message = PageErrorMessages.For(exception);
+}
+        <MudPaper Class="pa-6 my-4"
+                  Outlined="true"
+                  role="alert">
+            <MudStack Spacing="2">
+                <MudStack Row="true"
+                          AlignItems="AlignItems.Center"
+                          Spacing="2">
+                    <MudIcon Icon="@(message.CanRetry ? Icons.Material.Outlined.WifiOff : Icons.Material.Outlined.ErrorOutline)"
+                             Color="@(message.CanRetry ? Color.Warning : Color.Error)" />
+                    <MudText Typo="Typo.h6">@message.Title</MudText>
+                </MudStack>
+                <MudText Typo="Typo.body1">@message.Advice</MudText>
+                @if (message.NeedsSupport && _boundary?.Reference is { } reference)
+                {
+                    <MudText Typo="Typo.body2">Reference: <strong>@reference</strong>
+                    </MudText>
+                }
+                <MudStack Row="true"
+                          Spacing="2"
+                          Class="mt-2">
+                    @if (message.CanRetry)
+                    {
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Refresh"
+                                   OnClick="Recover">Try Again</MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   OnClick="Acknowledge">OK</MudButton>
+                    }
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    </ErrorContent>
+</LoggedErrorBoundary>
+
+@code {
+    private LoggedErrorBoundary? _boundary;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void Recover()
+    {
+        _boundary?.Recover();
+    }
+
+    /// <summary>Retrying would fail the same way, so OK leaves the page for the dashboard (recovery follows the navigation).</summary>
+    private void Acknowledge()
+    {
+        Navigation.NavigateTo("/dashboard");
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(Recover);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -97,9 +97,19 @@ public partial class KycDocumentUploads
         _busy = true;
         try
         {
-            await using var stream = row.File.OpenReadStream(MaxFileBytes);
+            // Read the whole file from the browser first, then send it. Streaming the browser file straight into the
+            // API request stalls: the request makes its own browser call (the sign-in token) before it reads the
+            // file, and the browser file stream times out waiting.
+            using var buffer = new MemoryStream((int)Math.Min(row.File.Size, MaxFileBytes));
+
+            await using (var stream = row.File.OpenReadStream(MaxFileBytes))
+            {
+                await stream.CopyToAsync(buffer);
+            }
+
+            buffer.Position = 0;
             using var form = new MultipartFormDataContent();
-            using var fileContent = new StreamContent(stream);
+            using var fileContent = new StreamContent(buffer);
             fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
             form.Add(fileContent, "File", row.File.Name);
             using var typeContent = new StringContent(row.TypeKey);
@@ -130,6 +140,13 @@ public partial class KycDocumentUploads
         catch (IOException)
         {
             _message = "The file could not be read. Check its size and try again.";
+            _severity = Severity.Error;
+        }
+        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException or OperationCanceledException)
+        {
+            // The browser stopped sending the file (a hidden or throttled tab, a dropped connection). Fail this upload
+            // and keep the page alive so it can be retried, instead of crashing the circuit.
+            _message = "The browser stopped sending this file. Keep the page open and visible, then try again.";
             _severity = Severity.Error;
         }
         finally
