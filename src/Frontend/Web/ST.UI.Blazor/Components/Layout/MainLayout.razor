@@ -20,7 +20,9 @@
         <article class="content px-4">
             <RequireAuthenticated>
                 <PresentationHost>
-                    @Body
+                    <PageErrorBoundary>
+                        @Body
+                    </PageErrorBoundary>
                 </PresentationHost>
             </RequireAuthenticated>
         </article>
