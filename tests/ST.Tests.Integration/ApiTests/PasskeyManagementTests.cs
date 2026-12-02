@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ST.Application.Features.IAM.Users.Contracts.Interfaces;
@@ -44,7 +45,15 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         var legacy = await AddCredentialAsync(services, owner, null);
         var foreign = await AddCredentialAsync(services, other, serverDomain);
         using var client = await SignedInClientAsync(services, owner);
-        using var anonymous = factory.CreateClient(new()
+        // Passkey sign-in shares the LoginPolicy budget. Use a host without rate limiting so these attempts don't
+        // queue other tests' sign-ins in the shared host past their client timeout.
+        await using var unlimited = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RateLimiting:Enabled"] = "false"
+            })));
+
+        using var anonymous = unlimited.CreateClient(new()
         {
             HandleCookies = false
         });
