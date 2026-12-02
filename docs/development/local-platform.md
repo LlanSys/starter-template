@@ -162,7 +162,17 @@ Default app endpoints:
 | Scalar | `http://localhost:8180/scalar/v1` |
 | Blazor UI | `http://localhost:8181` |
 
-For Docker sign-in, configure the `APP_GOOGLE_SSO_*` and `APP_ENTRA_SSO_*` values in the ignored `ops/local/.env` and enable the providers you configured. The default API callbacks are `http://localhost:8180/signin-google` and `http://localhost:8180/signin-oidc`. Rerun the app deployment script to apply changes.
+For Docker sign-in, configure the `APP_GOOGLE_SSO_*` and `APP_ENTRA_SSO_*` values in the ignored `ops/local/.env` and enable the providers you configured. Give each local application its own Google client and Entra app registration, as in production. The default API callbacks are `http://localhost:8180/signin-google` and `http://localhost:8180/signin-oidc`; in another port slot use that slot's API port. Register the Entra app as **single tenant**: the Entra authority is built from `EntraId:TenantId`, and issuer validation accepts that one directory. Rerun the app deployment script to apply changes.
+
+### A web host name per local application
+
+Set `APP_WEB_HOST` in `ops/local/.env` to a name of your own under `.localhost`, for example `APP_WEB_HOST=starter.localhost`, then open the web app at `http://starter.localhost:<web port>`. Browsers resolve every `*.localhost` name to this machine and treat it as a secure context, so no hosts-file change is needed.
+
+- **Passkeys:** a passkey belongs to a domain, not a port. On plain `localhost`, every local application shares one domain, so each one offers the others' passkeys and refuses those it has never seen. With its own host name, the application's passkey domain (`Passkeys:ServerDomain`) is that name, and only its own passkeys appear. Workspace aliases under it can use the same passkeys.
+- **Cookies** are kept separate in the same way.
+- **The API stays on `localhost`.** Google and Microsoft accept plain-HTTP sign-in callbacks only on `localhost`, so register the callbacks above with `localhost`.
+- **Plain `localhost` still works** for password sign-in. Passkeys registered on plain `localhost` keep working there; register new ones after moving to the host name.
+- **Outside local development** there is no default: `Passkeys:ServerDomain` (the web app's host name) and `Passkeys:Origins` (its HTTPS origins) must be set, or the API refuses to start.
 
 Apply the Shared `Quartz46SchemaCompatibility` migration before starting the scheduler on an older database. It adds the required Quartz 4.6.2 tables and columns for SQL Server and PostgreSQL and keeps existing jobs, triggers and JSON job data. Rolling back the migration history retains the added schema to protect scheduler data. The Docker API enables background jobs by default. `APP_BACKGROUND_JOBS_ENABLED=false` remains available for local troubleshooting.
 
