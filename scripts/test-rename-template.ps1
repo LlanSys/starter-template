@@ -86,6 +86,8 @@ function New-Fixture {
     Write-FixtureFile $root 'Directory.Packages.props' ("<Project>`n  <ItemGroup>`n    <PackageVersion Include=`"Fixture.SqlServer`" Version=`"1.0.0`" />`n    <PackageVersion Include=`"Fixture.Npgsql`" Version=`"1.0.0`" />`n    <PackageVersion Include=`"Fixture.Neutral`" Version=`"1.0.0`" />`n  </ItemGroup>`n</Project>`n")
     Write-FixtureFile $root 'ops/local/.env' 'APP=ExampleSource SRC.Api api-original'
     Write-FixtureFile $root '.husky/pre-commit' 'dotnet test tests/SRC.Tests.Architecture/SRC.Tests.Architecture.csproj'
+    Write-FixtureFile $root 'ops/local/.env.example' 'APP_WEB_HOST=examplesource.localhost'
+    Write-FixtureFile $root 'ops/local/docker-compose.apps.yml' 'Passkeys__ServerDomain: ${APP_WEB_HOST:-examplesource.localhost}'
     return $root
 }
 
@@ -123,6 +125,10 @@ try {
     Assert-Condition ($renamedSource.Contains('namespace RP.Api;') -and $renamedSource.Contains($apiId) -and $renamedSource.Contains($uiId)) 'Technical namespace or design-time secret references were not updated.'
 
     Assert-Condition ((Read-FixtureFile $fixtureRoot '.husky/pre-commit') -ceq 'dotnet test tests/RP.Tests.Architecture/RP.Tests.Architecture.csproj') 'Extensionless git hook was not renamed.'
+
+    # Each product gets its own *.localhost web host (passkey domain) named after it.
+    Assert-Condition ((Read-FixtureFile $fixtureRoot 'ops/local/.env.example') -ceq 'APP_WEB_HOST=renameprobe.localhost') 'The example web host was not renamed to the product name.'
+    Assert-Condition ((Read-FixtureFile $fixtureRoot 'ops/local/docker-compose.apps.yml') -ceq 'Passkeys__ServerDomain: ${APP_WEB_HOST:-renameprobe.localhost}') 'The Compose default web host was not renamed to the product name.'
 
     # Provider selection results.
     $db = Read-FixtureFile $fixtureRoot 'src/Backend/Api/RP.Api/Db.cs'

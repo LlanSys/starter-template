@@ -8,7 +8,9 @@ $script:TemplateExcludedDirectoryNames = @(
 $script:TemplateTextExtensions = @(
     '.cs', '.csproj', '.props', '.targets', '.sln', '.slnx', '.json', '.yml', '.yaml',
     '.md', '.html', '.razor', '.css', '.js', '.ts', '.ps1', '.sh', '.xml', '.config',
-    '.http', '.xaml', '.manifest', '.Dockerfile', '.editorconfig', '.gitignore', '.gitattributes', '.windsurfrules', '.mdc'
+    '.http', '.xaml', '.manifest', '.Dockerfile', '.editorconfig', '.gitignore', '.gitattributes', '.windsurfrules', '.mdc',
+    # ops/local/.env.example carries the product's default *.localhost web host.
+    '.example'
 )
 
 # Provider selection also processes infrastructure and environment templates.

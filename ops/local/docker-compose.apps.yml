@@ -22,17 +22,17 @@ services:
       EmailSettings__Provider: LocalMailpit
       EmailSettings__FromAddress: noreply@startertemplate.local
       EmailSettings__DisplayName: StarterTemplate
-      # The web app's host name. Give each local app its own *.localhost name (for example starter.localhost) so its
+      # The web app's host name. Give each local app its own *.localhost name (startertemplate.localhost by default) so its
       # passkeys and cookies stay separate from other apps on this machine, as they would on their own domains.
       # The API stays on plain localhost: Google and Microsoft accept plain-HTTP sign-in callbacks only there.
-      EmailSettings__ClientBaseUrl: http://${APP_WEB_HOST:-localhost}:${APP_BLAZOR_HOST_PORT:-8181}
+      EmailSettings__ClientBaseUrl: http://${APP_WEB_HOST:-startertemplate.localhost}:${APP_BLAZOR_HOST_PORT:-8181}
       ExternalSignIn__PublicApiOrigin: http://localhost:${APP_API_HOST_PORT:-8180}
-      ExternalSignIn__ClientOrigins__0: http://${APP_WEB_HOST:-localhost}:${APP_BLAZOR_HOST_PORT:-8181}
+      ExternalSignIn__ClientOrigins__0: http://${APP_WEB_HOST:-startertemplate.localhost}:${APP_BLAZOR_HOST_PORT:-8181}
       ExternalSignIn__ClientOrigins__1: http://localhost:${APP_BLAZOR_HOST_PORT:-8181}
-      Tenant__CentralFrontendOrigins__0: http://${APP_WEB_HOST:-localhost}:${APP_BLAZOR_HOST_PORT:-8181}
+      Tenant__CentralFrontendOrigins__0: http://${APP_WEB_HOST:-startertemplate.localhost}:${APP_BLAZOR_HOST_PORT:-8181}
       Tenant__CentralFrontendOrigins__3: http://localhost:${APP_BLAZOR_HOST_PORT:-8181}
-      Passkeys__ServerDomain: ${APP_WEB_HOST:-localhost}
-      Passkeys__Origins__0: http://${APP_WEB_HOST:-localhost}:${APP_BLAZOR_HOST_PORT:-8181}
+      Passkeys__ServerDomain: ${APP_WEB_HOST:-startertemplate.localhost}
+      Passkeys__Origins__0: http://${APP_WEB_HOST:-startertemplate.localhost}:${APP_BLAZOR_HOST_PORT:-8181}
       GoogleSso__Enabled: ${APP_GOOGLE_SSO_ENABLED:-false}
       GoogleSso__ClientId: ${APP_GOOGLE_SSO_CLIENT_ID:-}
       GoogleSso__ClientSecret: ${APP_GOOGLE_SSO_CLIENT_SECRET:-}

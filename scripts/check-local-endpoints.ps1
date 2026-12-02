@@ -48,8 +48,17 @@ foreach ($directory in ($orderedDirectories | Select-Object -Unique)) {
     $arguments = @('compose', '--profile', '*')
     $envFile = Join-Path $directory '.env'
     if (Test-Path -LiteralPath $envFile) { $arguments += @('--env-file', $envFile) }
+    $missing = @($files | Where-Object { -not (Test-Path -LiteralPath $_) })
+    if ($missing.Count) {
+        # Containers can outlive their checkout (a deleted clone or worktree). In focused mode such an unrelated
+        # project must not block the supplied application; report it and move on.
+        if ($FocusSupplied -and $directory -notin $suppliedDirectories) {
+            Write-Warning "Skipping unrelated Compose group whose files no longer exist: $directory. Its ports were not checked."
+            continue
+        }
+        throw "Missing Compose file: $($missing[0])"
+    }
     foreach ($file in $files) {
-        if (-not (Test-Path -LiteralPath $file)) { throw "Missing Compose file: $file" }
         $arguments += @('-f', $file)
     }
     $json = & docker @arguments config --format json 2>$null
