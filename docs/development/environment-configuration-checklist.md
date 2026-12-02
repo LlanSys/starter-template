@@ -62,7 +62,7 @@ When a Key Vault belongs to an isolated stamp, keep secret names simple and alig
 | Reporting | QuestPDF via reporting abstraction | `Reporting:QuestPdf:License` | Implemented baseline |
 | Payments | Payment gateway abstraction with NoOp, Stripe, and M-Pesa adapters | `Payments:Provider`, `Payments:Stripe:*`, `Payments:Mpesa:*` | Code-wired; provider credentials/callback smoke tests are environment-specific certification |
 | Entra ID SSO | Corporate OIDC sign-in | `EntraId:Enabled`, `EntraId:TenantId`, `EntraId:ClientId`, `EntraId:ClientSecret` | Issuer/subject binding, protected state and one-use exchanges implemented; live provider acceptance is environment-specific |
-| Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `ServerDomain`, `ServerName`, `Origins` | Persisted, one-use challenges and ownership checks implemented; real authenticator acceptance remains separate |
+| Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `ServerDomain` (the web app's host name), `ServerName`, `Origins` (the web app's HTTPS origins) | Persisted, one-use challenges and ownership checks implemented. No hard-coded fallback: outside Development the domain and origins must be configured, or start-up fails |
 | Password recovery | Email OTP or email reset link | `PasswordRecovery:Mode`, `PasswordRecovery:ResetPath`, `EmailSettings:ClientBaseUrl` | Implemented; exactly one mode is active per deployment |
 
 ## Recommended Local Setup

@@ -8,6 +8,7 @@ using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Tenants.Enums;
 using ST.Infrastructure.Configuration;
 using ST.Infrastructure.Security;
+using ST.SharedKernel.Features.ControlPlane.Tenants;
 using ST.SharedKernel.Features.Shared.Notifications.Dtos;
 
 namespace ST.Infrastructure.Features.ControlPlane.Tenants.Services;
@@ -39,6 +40,7 @@ internal sealed partial class AdministratorInvitationDelivery(
         {
             var credential = SingleUseCredential.Create();
             now = timeProvider.GetUtcNow();
+
             if (!invitation.TryIssue(SingleUseCredential.Hash(credential), now, TimeSpan.FromHours(settings.Value.ValidityHours)))
             {
                 continue;
@@ -49,15 +51,18 @@ internal sealed partial class AdministratorInvitationDelivery(
 
             var eligible = await plane.Tenants.AnyAsync(tenant => tenant.Id == invitation.TenantId
                 && tenant.Status == TenantStatus.Active && tenant.KycApprovedAt != null, cancellationToken).ConfigureAwait(false);
+
             if (eligible && invitation.Tenant.WorkspaceVersion == 0)
             {
                 var setup = await provisioner.InitializeAsync(invitation.TenantId, null, invitation.CreatedBy, cancellationToken)
                     .ConfigureAwait(false);
+
                 eligible = setup.IsSuccess;
             }
 
             var sent = eligible && await SendAsync(invitation.Id, invitation.Tenant.Identifier, invitation.Email,
                 invitation.FirstName, invitation.Tenant.DisplayName, credential, cancellationToken).ConfigureAwait(false);
+
             invitation.ReportDelivery(sent, timeProvider.GetUtcNow());
             await plane.CompleteAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -67,15 +72,17 @@ internal sealed partial class AdministratorInvitationDelivery(
         string credential, CancellationToken cancellationToken)
     {
         var configuration = emailSettings.Value;
+
         if (string.IsNullOrWhiteSpace(configuration.Provider) || string.Equals(configuration.Provider, "NoOp", StringComparison.OrdinalIgnoreCase)
             || !Uri.TryCreate(configuration.ClientBaseUrl, UriKind.Absolute, out var origin)
-            || (origin.Scheme != Uri.UriSchemeHttps && !(origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback))
+            || !FrontendOrigin.TryNormalize(origin.GetLeftPart(UriPartial.Authority), out _)
             || !string.IsNullOrEmpty(origin.UserInfo) || !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
         {
             return false;
         }
 
         var link = new Uri(origin, $"/iam/administrator-invitation?workspace={Uri.EscapeDataString(workspace)}&invitation={id:D}&token={credential}");
+
         try
         {
             var result = await emailService.SendEmailAsync(new SendEmailRequest
@@ -84,6 +91,7 @@ internal sealed partial class AdministratorInvitationDelivery(
                 Subject = "Your workspace administrator invitation",
                 Body = $"<p>Hello {WebUtility.HtmlEncode(name)},</p><p>You have been invited to administer {WebUtility.HtmlEncode(organization)}. Open the invitation to review it and finish setting up your account.</p><p><a href=\"{WebUtility.HtmlEncode(link.AbsoluteUri)}\">Open administrator invitation</a></p>"
             }, cancellationToken).ConfigureAwait(false);
+
             return result.IsSuccess;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

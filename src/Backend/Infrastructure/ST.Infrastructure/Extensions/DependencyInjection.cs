@@ -212,6 +212,8 @@ public static class DependencyInjection
         services.AddOptions<PasskeySettings>()
             .Bind(configuration.GetSection(PasskeySettings.SectionName))
             .ValidateDataAnnotations()
+            .Validate(IsValidPasskeySettings,
+                "Passkeys:ServerDomain must be the web app's host name and Passkeys:Origins its HTTPS (or local HTTP) origins when passkeys are enabled.")
             .ValidateOnStart();
 
         var cacheSettings = configuration.GetSection(CacheSettings.SectionName).Get<CacheSettings>()
@@ -319,13 +321,6 @@ public static class DependencyInjection
         services.AddScoped<IEncryptionService, EncryptionService>();
         services.AddScoped<IOrgSettingsProvider, CachedOrgSettingsProvider>();
 
-        services.AddFido2(options =>
-        {
-            options.ServerDomain = "localhost";
-            options.ServerName = "StarterTemplate";
-            options.Origins = new HashSet<string> { "https://localhost:7049", "https://localhost:7129", "http://localhost:5157", "http://localhost:5106" };
-        });
-
         services.AddScoped<IPasskeyService, PasskeyService>();
 
         return services;
@@ -414,19 +409,18 @@ public static class DependencyInjection
                     google.CallbackPath, external.PublicApiOrigin));
         }
 
+        // Passkeys are bound to the relying-party domain (the web app's host name) and only accepted from the listed
+        // web origins. Both come from configuration: a hard-coded localhost domain would break every non-local host.
         var passkeySettings = configuration.GetSection(PasskeySettings.SectionName).Get<PasskeySettings>()
             ?? new PasskeySettings();
 
-        if (passkeySettings.Enabled)
+        services.AddFido2(options =>
         {
-            services.AddFido2(options =>
-            {
-                options.ServerDomain = passkeySettings.ServerDomain;
-                options.ServerName = passkeySettings.ServerName;
-                options.Origins = new HashSet<string>(passkeySettings.Origins);
-                options.TimestampDriftTolerance = 300000;
-            });
-        }
+            options.ServerDomain = passkeySettings.ServerDomain;
+            options.ServerName = passkeySettings.ServerName;
+            options.Origins = new HashSet<string>(passkeySettings.Origins, StringComparer.OrdinalIgnoreCase);
+            options.TimestampDriftTolerance = 300000;
+        });
 
         services.Configure<DataProtectionTokenProviderOptions>(options =>
         {
@@ -621,12 +615,22 @@ public static class DependencyInjection
         });
     }
 
-    private static bool IsExternalOrigin(string origin)
+    /// <summary>
+    /// Passkeys are bound to a relying-party domain and accepted only from listed web origins. With passkeys on, both
+    /// must be configured: there is no localhost fallback that would silently break every real host.
+    /// </summary>
+    internal static bool IsValidPasskeySettings(PasskeySettings settings)
     {
-        return Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
-        && uri.AbsolutePath == "/" && string.IsNullOrEmpty(uri.UserInfo)
-        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
+        return !settings.Enabled
+            || (!string.IsNullOrWhiteSpace(settings.ServerDomain) && settings.Origins.Length > 0
+                && settings.Origins.All(origin => FrontendOrigin.TryNormalize(origin, out _)));
+    }
+
+    // The same rule as every other frontend origin: HTTPS, or plain HTTP only on localhost and *.localhost hosts
+    // (each local app can have its own *.localhost name).
+    internal static bool IsExternalOrigin(string origin)
+    {
+        return FrontendOrigin.TryNormalize(origin, out _);
     }
 
     private static void ConfigureExternalProvider(OpenIdConnectOptions options, string authority, string clientId,
