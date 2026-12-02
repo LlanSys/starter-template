@@ -173,6 +173,7 @@ Set `APP_WEB_HOST` in `ops/local/.env` to a name of your own under `.localhost`,
 - **The API stays on `localhost`.** Google and Microsoft accept plain-HTTP sign-in callbacks only on `localhost`, so register the callbacks above with `localhost`.
 - **Plain `localhost` still works** for password sign-in. Passkeys registered on plain `localhost` keep working there; register new ones after moving to the host name.
 - **Outside local development** there is no default: `Passkeys:ServerDomain` (the web app's host name) and `Passkeys:Origins` (its HTTPS origins) must be set, or the API refuses to start.
+- **Removing old passkeys:** each new passkey records the domain it was registered for (`Passkeys:ServerDomain` at the time). The Security page shows that domain and marks passkeys registered for another domain, or before the domain was recorded, as not usable at this address. Use Remove on those to delete them from the account. Removing a passkey in the app doesn't remove it from your device; do that in the device or browser settings.
 
 Apply the Shared `Quartz46SchemaCompatibility` migration before starting the scheduler on an older database. It adds the required Quartz 4.6.2 tables and columns for SQL Server and PostgreSQL and keeps existing jobs, triggers and JSON job data. Rolling back the migration history retains the added schema to protect scheduler data. The Docker API enables background jobs by default. `APP_BACKGROUND_JOBS_ENABLED=false` remains available for local troubleshooting.
 

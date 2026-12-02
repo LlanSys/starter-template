@@ -1,5 +1,6 @@
 using ST.Domain.Shared.Contracts.Settings;
 using ST.Infrastructure.Extensions;
+using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 
 namespace ST.Tests.Unit.Infrastructure.IAM;
 
@@ -48,5 +49,24 @@ public sealed class PasskeyAndSignInOriginTests
     public void ExternalSignInAcceptsHttpsOrLocalHttpOrigins(string origin, bool accepted)
     {
         Assert.Equal(accepted, DependencyInjection.IsExternalOrigin(origin));
+    }
+
+    [Theory]
+    [InlineData("startertemplate.localhost", "startertemplate.localhost", true)]
+    [InlineData("StarterTemplate.localhost", "startertemplate.localhost ", true)]
+    [InlineData("localhost", "startertemplate.localhost", false)]
+    [InlineData(null, "startertemplate.localhost", false)]
+    [InlineData("", "startertemplate.localhost", false)]
+    [InlineData("startertemplate.localhost", "", false)]
+    public void PasskeyIsUsableOnlyOnTheDomainItRecorded(string? recorded, string configured, bool usable)
+    {
+        Assert.Equal(usable, PasskeyRelyingParty.IsUsableAt(recorded, configured));
+    }
+
+    [Fact]
+    public void RecordedPasskeyDomainIsNormalized()
+    {
+        Assert.Equal("startertemplate.localhost", PasskeyRelyingParty.Normalize(" StarterTemplate.Localhost "));
+        Assert.Null(PasskeyRelyingParty.Normalize("  "));
     }
 }

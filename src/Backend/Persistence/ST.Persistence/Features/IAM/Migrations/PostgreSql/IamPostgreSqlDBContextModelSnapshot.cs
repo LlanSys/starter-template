@@ -17,7 +17,7 @@ namespace ST.Persistence.Features.IAM.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -3446,6 +3446,10 @@ namespace ST.Persistence.Features.IAM.Migrations.PostgreSql
 
                     b.Property<DateTimeOffset>("RegDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RelyingPartyDomain")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()

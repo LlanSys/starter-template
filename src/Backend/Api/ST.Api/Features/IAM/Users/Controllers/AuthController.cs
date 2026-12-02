@@ -262,4 +262,15 @@ public sealed class AuthController(ISender sender) : BaseController
 
         return HandleResponse(response);
     }
+
+    [HttpDelete("passkeys/{passkeyId:guid}")]
+    [Authorize]
+    public async Task<IActionResult> RemovePasskey(Guid passkeyId)
+    {
+        var response = await sender
+            .Send(new RemovePasskeyCommand(passkeyId))
+            .ConfigureAwait(false);
+
+        return HandleResponse(response);
+    }
 }

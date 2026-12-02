@@ -64,7 +64,8 @@ public sealed class ApiAuthorizationTests
         "RegisterPasskey",
         "RequestPasskeyLoginOptions",
         "RequestPasskeyRegistrationOptions",
-        "GetPasskeys"
+        "GetPasskeys",
+        "RemovePasskey"
     ];
 
     [Fact]

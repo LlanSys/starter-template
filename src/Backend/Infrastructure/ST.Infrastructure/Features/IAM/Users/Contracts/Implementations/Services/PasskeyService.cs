@@ -1,5 +1,7 @@
 using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Shared.Contracts.Common;
+using ST.Domain.Shared.Contracts.Settings;
+using Microsoft.Extensions.Options;
 using System;
 using System.Linq;
 using System.Text.Json;
@@ -19,10 +21,14 @@ public class PasskeyService : IPasskeyService
     private readonly TimeProvider _timeProvider;
     private readonly IFido2 _fido2;
     private readonly PasskeyCredentialPolicy _credentialPolicy;
+    private readonly string? _relyingPartyDomain;
 
-    public PasskeyService(IFido2 fido2, IIamUnitOfWork unitOfWork, ICurrentTenantProvider tenantProvider, TimeProvider timeProvider)
+    public PasskeyService(IFido2 fido2, IIamUnitOfWork unitOfWork, ICurrentTenantProvider tenantProvider,
+        IOptions<PasskeySettings> passkeySettings, TimeProvider timeProvider)
     {
+        ArgumentNullException.ThrowIfNull(passkeySettings);
         _fido2 = fido2;
+        _relyingPartyDomain = PasskeyRelyingParty.Normalize(passkeySettings.Value.ServerDomain);
         _timeProvider = timeProvider;
         _credentialPolicy = new PasskeyCredentialPolicy(unitOfWork, tenantProvider);
     }
@@ -93,6 +99,7 @@ public class PasskeyService : IPasskeyService
             CredType = success.Type.ToString(),
             RegDate = now,
             AaGuid = success.AaGuid,
+            RelyingPartyDomain = _relyingPartyDomain,
             CreatedBy = user.Id,
             CreatedAt = now
         };

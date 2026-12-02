@@ -17,6 +17,12 @@ public class Fido2Credential : BaseEntity, ISoftDeletable
     public DateTimeOffset RegDate { get; set; }
     public Guid AaGuid { get; set; }
 
+    /// <summary>
+    /// The relying-party domain (Passkeys:ServerDomain) the credential was registered for. A passkey only works on
+    /// that domain. Credentials registered before this was recorded have none.
+    /// </summary>
+    public string? RelyingPartyDomain { get; set; }
+
     [JsonIgnore]
     public virtual AppUser? User { get; set; }
 
