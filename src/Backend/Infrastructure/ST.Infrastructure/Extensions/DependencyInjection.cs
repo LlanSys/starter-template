@@ -30,6 +30,7 @@ using ST.Infrastructure.Observability;
 using ST.Infrastructure.Contracts.Implementations.Common;
 using ST.Infrastructure.Contracts.Implementations.Settings;
 using ST.Infrastructure.Contracts.Implementations.Caching;
+using ST.Infrastructure.Features.IAM.ExternalSignIn.Services;
 using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Storage;
 using ST.Infrastructure.Features.Shared.FeatureFlags.Contracts.Implementations;
@@ -332,7 +333,7 @@ public static class DependencyInjection
         services
             .AddOptions<EntraIdSettings>()
             .Bind(configuration.GetSection(EntraIdSettings.SectionName))
-            .Validate(IsValidEntraIdSettings, "EntraId requires TenantId, ClientId, and ClientSecret when enabled.")
+            .Validate(IsValidEntraIdSettings, "EntraId requires ClientId and ClientSecret when enabled.")
             .ValidateOnStart();
 
         var jwtSettings = new JwtSettings();
@@ -398,8 +399,11 @@ public static class DependencyInjection
         if (entraIdSettings.Enabled)
         {
             authenticationBuilder.AddOpenIdConnect("EntraId", options =>
-                ConfigureExternalProvider(options, entraIdSettings.Authority, entraIdSettings.ClientId,
-                    entraIdSettings.ClientSecret, entraIdSettings.CallbackPath, external.PublicApiOrigin));
+            {
+                ConfigureExternalProvider(options, EntraIdSettings.Authority, entraIdSettings.ClientId,
+                    entraIdSettings.ClientSecret, entraIdSettings.CallbackPath, external.PublicApiOrigin);
+                options.TokenValidationParameters.IssuerValidator = MicrosoftIssuer.Validate;
+            });
         }
 
         if (google.Enabled)
@@ -1065,7 +1069,7 @@ public static class DependencyInjection
         PaymentProviderParser.Parse(settings.Provider) is not PaymentProviderKind.Invalid;
     }
 
-    private static bool IsValidEntraIdSettings(EntraIdSettings settings)
+    internal static bool IsValidEntraIdSettings(EntraIdSettings settings)
     {
         if (settings is null)
         {
@@ -1073,8 +1077,7 @@ public static class DependencyInjection
         }
 
         return !settings.Enabled ||
-            (!string.IsNullOrWhiteSpace(settings.TenantId) &&
-             !string.IsNullOrWhiteSpace(settings.ClientId) &&
+            (!string.IsNullOrWhiteSpace(settings.ClientId) &&
              !string.IsNullOrWhiteSpace(settings.ClientSecret));
     }
 

@@ -1,7 +1,5 @@
 using ST.SharedKernel.Features.ControlPlane.Tenants;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -131,15 +129,10 @@ public sealed partial class ExternalSignInController(
         }
 
         workspace.TenantId = tenantId;
-        var issuer = external.Principal.FindFirstValue("st_validated_issuer");
-        var subject = external.Principal.FindFirstValue("sub");
-
-        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(subject))
+        if (ExternalIdentityKey.For(provider, external.Principal) is not { } providerKey)
         {
             return Redirect(QueryHelpers.AddQueryString(returnUrl, "error", "identity"));
         }
-
-        var providerKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{issuer}\n{subject}")));
 
         if (configuration.Value.RequireDirectoryBinding
             && !await IsDirectoryAllowedAsync(provider, external.Principal, ReadState("st_invitation") is not null,

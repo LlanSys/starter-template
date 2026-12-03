@@ -29,6 +29,7 @@ services:
       ExternalSignIn__PublicApiOrigin: http://localhost:${APP_API_HOST_PORT:-8180}
       ExternalSignIn__ClientOrigins__0: http://${APP_WEB_HOST:-startertemplate.localhost}:${APP_BLAZOR_HOST_PORT:-8181}
       ExternalSignIn__ClientOrigins__1: http://localhost:${APP_BLAZOR_HOST_PORT:-8181}
+      ExternalSignIn__RequireDirectoryBinding: ${APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING:-true}
       Tenant__CentralFrontendOrigins__0: http://${APP_WEB_HOST:-startertemplate.localhost}:${APP_BLAZOR_HOST_PORT:-8181}
       Tenant__CentralFrontendOrigins__3: http://localhost:${APP_BLAZOR_HOST_PORT:-8181}
       Passkeys__ServerDomain: ${APP_WEB_HOST:-startertemplate.localhost}
@@ -37,7 +38,6 @@ services:
       GoogleSso__ClientId: ${APP_GOOGLE_SSO_CLIENT_ID:-}
       GoogleSso__ClientSecret: ${APP_GOOGLE_SSO_CLIENT_SECRET:-}
       EntraId__Enabled: ${APP_ENTRA_SSO_ENABLED:-false}
-      EntraId__TenantId: ${APP_ENTRA_SSO_TENANT_ID:-}
       EntraId__ClientId: ${APP_ENTRA_SSO_CLIENT_ID:-}
       EntraId__ClientSecret: ${APP_ENTRA_SSO_CLIENT_SECRET:-}
       EmailSettings__LocalMailpit__Host: mailpit
