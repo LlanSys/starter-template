@@ -1,0 +1,168 @@
+@page "/admin/sign-in"
+@attribute [Authorize(Policy = "Page:/admin/sign-in")]
+@using ST.SharedKernel.Features.IAM.ExternalSignIn
+@using ST.SharedKernel.Features.IAM.ExternalSignIn.Dtos
+@using ST.UI.Blazor.Features.IAM.ExternalSignIn.Contracts.Interfaces
+@inject ISignInBindingService Bindings
+@inject IAuthSession AuthSession
+@inject IDialogService Dialogs
+@inject IJSRuntime JS
+
+<PageTitle>Sign-In Directories | StarterTemplate</PageTitle>
+
+<section class="dashboard-page">
+    <div class="mb-4">
+        <MudButton Href="/admin"
+                   Variant="Variant.Text"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Color="Color.Primary"
+                   Class="px-0">Back To Admin Center</MudButton>
+    </div>
+
+    <MudPaper Class="poc-panel"
+              Elevation="0">
+        <div class="panel-heading">
+            <h2>Sign-In Directories</h2>
+            @if (CanManage)
+            {
+                <div class="d-flex align-center gap-3 flex-wrap">
+                    @if (IsConfigured(ExternalSignInProviders.Microsoft))
+                    {
+                        <MudButton Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Add"
+                                   Disabled="_busy"
+                                   OnClick="@(() => CreateLinkAsync(ExternalSignInProviders.Microsoft))">Connect Microsoft Directory</MudButton>
+                    }
+                    @if (IsConfigured(ExternalSignInProviders.Google))
+                    {
+                        <MudButton Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Add"
+                                   Disabled="_busy"
+                                   OnClick="@(() => CreateLinkAsync(ExternalSignInProviders.Google))">Connect Google Domain</MudButton>
+                    }
+                </div>
+            }
+        </div>
+
+        <MudText Typo="Typo.body2"
+                 Class="mb-3">Choose which Microsoft directories and Google Workspace domains your people can sign in from.</MudText>
+
+        @if (_providersLoaded && _providers.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true"
+                      Class="mb-3">Microsoft and Google sign-in aren't configured on this deployment.</MudAlert>
+        }
+
+        @if (_message is not null)
+        {
+            <MudAlert Severity="@(_isError ? Severity.Error : Severity.Success)"
+                      Dense="true"
+                      Class="mb-3">@_message</MudAlert>
+        }
+
+        @if (_newLink is not null)
+        {
+            <MudPaper Outlined="true"
+                      Elevation="0"
+                      Class="pa-4 mb-4">
+                <MudText Typo="Typo.subtitle2">@ProviderName(_newLinkProvider) Directory Link</MudText>
+                <MudText Typo="Typo.body2"
+                         Class="my-2">
+                    Open this link yourself, or send it to the person who manages your company's @ProviderName(_newLinkProvider) accounts.
+                    It works once and expires @Presentation.Format(_newLink.ExpiresAt). It is shown only now.
+                </MudText>
+                <MudTextField T="string"
+                              Value="_newLink.Link"
+                              ReadOnly="true"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Label="Directory link" />
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Variant="Variant.Filled"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.ContentCopy"
+                               OnClick="CopyLinkAsync">Copy Link</MudButton>
+                    <MudButton Variant="Variant.Text"
+                               Size="Size.Small"
+                               OnClick="@(() => _newLink = null)">Done</MudButton>
+                </div>
+            </MudPaper>
+        }
+
+        <MudText Typo="Typo.subtitle1"
+                 Class="mt-2 mb-2">Connected</MudText>
+        <div class="st-table-scroll">
+            <MudTable Style="--st-table-min-width: 40rem;"
+                      Items="_bindings"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      Loading="!_loaded"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Provider</MudTh>
+                    <MudTh>Directory</MudTh>
+                    <MudTh>Connected</MudTh>
+                    <MudTh Class="st-actions-column">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
+                    <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
+                    <MudTd DataLabel="Connected">@Presentation.Format(context.BoundAt)</MudTd>
+                    <MudTd DataLabel="Actions"
+                           Class="st-actions-column">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="@(CanManage && !_busy)"
+                                         OnDelete="@(() => RemoveAsync(context))" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2"
+                             Class="pa-3">No directories connected.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </div>
+
+        <MudText Typo="Typo.subtitle1"
+                 Class="mt-6 mb-2">Pending Links</MudText>
+        <div class="st-table-scroll">
+            <MudTable Style="--st-table-min-width: 40rem;"
+                      Items="_pending"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      Loading="!_loaded"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Provider</MudTh>
+                    <MudTh>Created</MudTh>
+                    <MudTh>Expires</MudTh>
+                    <MudTh Class="st-actions-column">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
+                    <MudTd DataLabel="Created">@Presentation.Format(context.RequestedAt)</MudTd>
+                    <MudTd DataLabel="Expires">@Presentation.Format(context.ExpiresAt)</MudTd>
+                    <MudTd DataLabel="Actions"
+                           Class="st-actions-column">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="@(CanManage && !_busy)"
+                                         OnDelete="@(() => RevokeAsync(context))" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2"
+                             Class="pa-3">No pending links.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </div>
+    </MudPaper>
+</section>

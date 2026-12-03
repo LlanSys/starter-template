@@ -1,0 +1,19 @@
+@page "/iam/sign-in-binding"
+@layout AuthLayout
+
+<PageTitle>Directory Connection | StarterTemplate</PageTitle>
+
+<section class="auth-shell">
+    <div class="auth-card">
+        <AuthBrand />
+        <div class="auth-heading">
+            <h1>@Outcome.Title</h1>
+            <p>@Outcome.Detail</p>
+        </div>
+        <MudAlert Severity="@(Outcome.Succeeded ? Severity.Success : Severity.Warning)"
+                  Dense="true"
+                  Class="mb-3">@Outcome.Next</MudAlert>
+        <a class="btn btn-st-primary btn-lg w-100"
+           href="/iam/sign-in">Go To Sign In</a>
+    </div>
+</section>

@@ -1,0 +1,83 @@
+@using ST.SharedKernel.Features.ControlPlane
+@using ST.SharedKernel.Features.IAM.ExternalSignIn
+@using ST.SharedKernel.Features.IAM.ExternalSignIn.Dtos
+@using ST.UI.Blazor.Features.IAM.ExternalSignIn.Contracts.Interfaces
+@inject ISignInBindingService Bindings
+@inject IAuthSession AuthSession
+@inject IDialogService Dialogs
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2"
+                 Class="mb-3">Microsoft directories and Google domains this workspace's people can sign in from. Release one only to settle a dispute, such as a domain connected to the wrong workspace.</MudText>
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        @if (_message is not null)
+        {
+            <MudAlert Severity="@(_isError ? Severity.Error : Severity.Success)"
+                      Dense="true"
+                      Class="mb-3">@_message</MudAlert>
+        }
+        <div class="st-table-scroll">
+            <MudTable Items="_bindings"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Provider</MudTh>
+                    <MudTh>Directory</MudTh>
+                    <MudTh>Connected</MudTh>
+                    <MudTh Class="st-actions-column">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Provider">@(context.Provider == ExternalSignInProviders.Google ? "Google" : "Microsoft")</MudTd>
+                    <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
+                    <MudTd DataLabel="Connected">@Presentation.Format(context.BoundAt)</MudTd>
+                    <MudTd DataLabel="Actions"
+                           Class="st-actions-column">
+                        <TableRowActions CanView="false"
+                                         CanEdit="false"
+                                         CanDelete="@(CanRelease && !_busy)"
+                                         OnDelete="@(() => _selected = context)" />
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2"
+                             Class="pa-3">No directories connected.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </div>
+        @if (_selected is not null)
+        {
+            <MudPaper Outlined="true"
+                      Elevation="0"
+                      Class="pa-3 mt-3">
+                <MudText Typo="Typo.subtitle2">Release @_selected.DirectoryLabel</MudText>
+                <MudTextField @bind-Value="_reason"
+                              Label="Reason"
+                              HelperText="Recorded with the release. 10 to 500 characters."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Lines="2"
+                              MaxLength="500"
+                              Disabled="_busy" />
+                <div class="d-flex justify-end gap-2 mt-2">
+                    <MudButton Size="Size.Small"
+                               OnClick="@(() => { _selected = null; _reason = string.Empty; })">Cancel</MudButton>
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Filled"
+                               Color="Color.Error"
+                               StartIcon="@Icons.Material.Filled.Delete"
+                               Disabled="@(_busy || _reason.Trim().Length < 10)"
+                               OnClick="ReleaseAsync">Release</MudButton>
+                </div>
+            </MudPaper>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
