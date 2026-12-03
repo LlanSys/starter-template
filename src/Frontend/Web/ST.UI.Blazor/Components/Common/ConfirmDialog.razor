@@ -35,7 +35,8 @@
         || ConfirmText.StartsWith("Revoke", StringComparison.OrdinalIgnoreCase)
         || ConfirmText.StartsWith("Retire", StringComparison.OrdinalIgnoreCase);
 
-    private bool IsDelete => ConfirmText.StartsWith("Delete", StringComparison.OrdinalIgnoreCase);
+    private bool IsDelete => ConfirmText.StartsWith("Delete", StringComparison.OrdinalIgnoreCase)
+        || ConfirmText.StartsWith("Remove", StringComparison.OrdinalIgnoreCase);
 
     private void Confirm() => MudDialog.Close(DialogResult.Ok(true));
 

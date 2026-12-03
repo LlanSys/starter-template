@@ -17,7 +17,7 @@ namespace ST.Persistence.Features.IAM.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -3451,6 +3451,10 @@ namespace ST.Persistence.Features.IAM.Migrations.SqlServer
 
                     b.Property<DateTimeOffset>("RegDate")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RelyingPartyDomain")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()

@@ -98,7 +98,7 @@ This file is the canonical source of truth and working contract for AI coding to
 <!-- <db:SqlServer> -->
 - SQL Server uses native rowversion.
 <!-- </db:SqlServer> -->
-- Passkey challenges and external sign-in authorization codes are temporary tenant-scoped records, deliberately hard-deleted on consumption or expiry. Credential ceremonies require user verification and persisted ownership/uniqueness checks.
+- Passkey challenges and external sign-in authorization codes are temporary tenant-scoped records, deliberately hard-deleted on consumption or expiry. Credential ceremonies require user verification and persisted ownership/uniqueness checks. Passkeys record their relying-party domain (`Passkeys:ServerDomain` at registration); users remove only their own, by audited soft delete.
 
 ## Validation, Logging, And Caching
 

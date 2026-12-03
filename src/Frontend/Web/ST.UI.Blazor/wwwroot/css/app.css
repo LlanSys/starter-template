@@ -748,6 +748,41 @@ a, .btn-link {
     margin: 0;
 }
 
+.passkey-list {
+    display: grid;
+    gap: 0.7rem;
+    list-style: none;
+    margin: 1.25rem 0;
+    padding: 0;
+}
+
+.passkey-list li {
+    align-items: center;
+    border-top: 1px solid var(--st-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    padding-top: 0.7rem;
+}
+
+.passkey-details {
+    display: grid;
+    gap: 0.15rem;
+    justify-items: start;
+    min-width: 0;
+}
+
+.passkey-name {
+    font-weight: 700;
+}
+
+.passkey-meta {
+    color: var(--st-muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
 .setup-uri {
     font-family: Consolas, 'Liberation Mono', monospace;
     min-height: 7rem;

@@ -107,15 +107,40 @@
                 }
                 else if (_passkeys?.Count > 0)
                 {
-                    <dl class="status-list mb-3">
+                    <ul class="passkey-list mb-3">
                         @foreach (var pk in _passkeys)
                         {
-                            <div>
-                                <dt>@pk.DisplayName</dt>
-                                <dd>Added @Presentation.Format(pk.CreatedAt)</dd>
-                            </div>
+                            <li>
+                                <div class="passkey-details">
+                                    <span class="passkey-name">@pk.DisplayName</span>
+                                    <span class="passkey-meta">Added @Presentation.Format(pk.CreatedAt)</span>
+                                    <span class="passkey-meta">Domain: @(pk.Domain ?? "Not recorded")</span>
+                                    @if (!pk.IsUsableHere)
+                                    {
+                                        <MudChip T="string"
+                                                 Size="Size.Small"
+                                                 Color="Color.Warning"
+                                                 Variant="Variant.Text"
+                                                 Class="ms-0">Not Usable At This Address</MudChip>
+                                    }
+                                </div>
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           StartIcon="@Icons.Material.Filled.Delete"
+                                           OnClick="@(() => RemovePasskeyAsync(pk))"
+                                           Disabled="@(_removingPasskeyId is not null)">@UiLabels.TitleCase(_removingPasskeyId == pk.Id ? "Removing..." : "Remove")</MudButton>
+                            </li>
                         }
-                    </dl>
+                    </ul>
+                    @if (_passkeys.Any(item => !item.IsUsableHere))
+                    {
+                        <MudAlert Severity="Severity.Warning"
+                                  Variant="Variant.Outlined"
+                                  Class="mb-3">
+                            Passkeys marked as not usable were registered for a different address, or before the address was recorded. They cannot sign you in here; remove them and register a new passkey.
+                        </MudAlert>
+                    }
                 }
 
                 <MudButton Variant="Variant.Filled"
@@ -272,6 +297,7 @@
     private string? _passkeyMessage;
     private bool _hasLoadedPasskeys;
     private IReadOnlyList<PasskeyResponse>? _passkeys;
+    private Guid? _removingPasskeyId;
 
     private bool IsTotpEnabled => _otpStatus?.IsEnabled == true;
 
@@ -547,6 +573,43 @@
             _passkeyMessage = "Passkey registration was cancelled or failed.";
             Console.WriteLine(ex);
         }
+    }
+
+    private async Task RemovePasskeyAsync(PasskeyResponse passkey)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(ConfirmDialog.Message), $"Remove {passkey.DisplayName}? It will no longer sign you in, and this action will be logged for audit." },
+            { nameof(ConfirmDialog.ConfirmText), "Remove" }
+        };
+
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>(
+            "Remove Passkey",
+            parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true });
+
+        var result = await dialog.Result;
+        if (result is not { Canceled: false })
+        {
+            return;
+        }
+
+        _removingPasskeyId = passkey.Id;
+        _passkeyIsError = false;
+        _passkeyMessage = null;
+
+        var response = await AuthService.RemovePasskeyAsync(passkey.Id);
+        _removingPasskeyId = null;
+
+        if (!response.IsSuccess)
+        {
+            _passkeyIsError = true;
+            _passkeyMessage = UserMessageSanitizer.Normalize(response.Message, "Could not remove the passkey.");
+            return;
+        }
+
+        _passkeyMessage = "Passkey removed.";
+        await LoadPasskeysAsync();
     }
 
     private async Task SignOutAsync()

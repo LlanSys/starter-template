@@ -45,6 +45,10 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Text;
+using ST.Application.Features.IAM.Users.Contracts.Dtos;
+using ST.Application.Features.IAM.Users.Queries;
+using ST.Domain.Shared.Contracts.Settings;
+using ST.Infrastructure.Features.IAM.AspNetCoreIdentity.QueryHandlers;
 
 namespace ST.Tests.Unit.Infrastructure.IAM;
 
@@ -712,6 +716,92 @@ public sealed class IndependentAccountTests
         fixture.Tenant.TenantId.Returns(TenantId);
         user.IsActive = false;
         Assert.False(await fixture.PasskeyPolicy.IsOwnerAsync(user, credentialId, handle, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemovingAPasskeySoftDeletesOnlyTheCallersOwnCredentialAndStopsItSigningIn()
+    {
+        using var fixture = new Fixture();
+        var owner = await fixture.AddUserAsync();
+        owner.IsActive = true;
+        owner.EmailConfirmed = true;
+        await fixture.Users.UpdateAsync(owner);
+        var other = AppUser.CreateAccount(DateTimeOffset.UnixEpoch, TenantId, "other", "Other", "User", "other@example.test", null, ActorId);
+        Assert.True((await fixture.Users.CreateAsync(other, Password)).Succeeded);
+        var owned = AddCredential(fixture, owner, [21], "startertemplate.localhost");
+        var foreign = AddCredential(fixture, other, [22], "startertemplate.localhost");
+        await fixture.Context.SaveChangesAsync();
+        var remove = new RemovePasskey(CurrentUser(owner.Id), fixture.UnitOfWork, NullLogger<RemovePasskey>.Instance, TimeProvider.System);
+
+        var denied = await remove.Handle(new RemovePasskeyCommand(foreign.Id), CancellationToken.None);
+        Assert.False(denied.IsSuccess);
+        Assert.Equal("Passkey not found.", denied.Message);
+        Assert.False((await fixture.Context.Fido2Credentials.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == foreign.Id)).IsDeleted);
+
+        var removed = await remove.Handle(new RemovePasskeyCommand(owned.Id), CancellationToken.None);
+        Assert.True(removed.IsSuccess);
+        var stored = await fixture.Context.Fido2Credentials.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == owned.Id);
+        Assert.True(stored.IsDeleted);
+        Assert.Equal(owner.Id, stored.DeletedBy);
+        Assert.NotNull(stored.DeletedAt);
+        Assert.False(await fixture.PasskeyPolicy.IsOwnerAsync(owner, owned.CredentialId, owned.UserHandle, CancellationToken.None));
+        Assert.False((await remove.Handle(new RemovePasskeyCommand(owned.Id), CancellationToken.None)).IsSuccess);
+
+        var anonymous = new RemovePasskey(CurrentUser(string.Empty), fixture.UnitOfWork, NullLogger<RemovePasskey>.Instance, TimeProvider.System);
+        Assert.False((await anonymous.Handle(new RemovePasskeyCommand(foreign.Id), CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task PasskeyListShowsEachDomainAndFlagsOnesThatCannotSignInHere()
+    {
+        using var fixture = new Fixture();
+        var owner = await fixture.AddUserAsync();
+        var current = AddCredential(fixture, owner, [31], "startertemplate.localhost");
+        var moved = AddCredential(fixture, owner, [32], "localhost");
+        var legacy = AddCredential(fixture, owner, [33], null);
+        var removed = AddCredential(fixture, owner, [34], "startertemplate.localhost");
+        removed.MarkAsDeleted(owner.Id, DateTimeOffset.UnixEpoch);
+        await fixture.Context.SaveChangesAsync();
+        var list = new GetPasskeys(CurrentUser(owner.Id), fixture.Users,
+            Options.Create(new PasskeySettings { ServerDomain = "StarterTemplate.localhost" }));
+
+        var response = await list.Handle(new GetPasskeysQuery(), CancellationToken.None);
+
+        Assert.True(response.IsSuccess);
+        Assert.Equal(3, response.Data!.Count);
+        var byId = response.Data.ToDictionary(item => item.Id);
+        Assert.Equal("startertemplate.localhost", byId[current.Id].Domain);
+        Assert.True(byId[current.Id].IsUsableHere);
+        Assert.Equal("localhost", byId[moved.Id].Domain);
+        Assert.False(byId[moved.Id].IsUsableHere);
+        Assert.Null(byId[legacy.Id].Domain);
+        Assert.False(byId[legacy.Id].IsUsableHere);
+    }
+
+    private static Fido2Credential AddCredential(Fixture fixture, AppUser user, byte[] credentialId, string? domain)
+    {
+        var credential = new Fido2Credential
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = user.Id,
+            TenantId = TenantId,
+            CredentialId = credentialId,
+            UserHandle = Encoding.UTF8.GetBytes(user.Id),
+            PublicKey = [1],
+            RegDate = DateTimeOffset.UnixEpoch,
+            RelyingPartyDomain = domain,
+            CreatedBy = user.Id
+        };
+
+        fixture.Context.Fido2Credentials.Add(credential);
+        return credential;
+    }
+
+    private static IUserContextService CurrentUser(string userId)
+    {
+        var context = Substitute.For<IUserContextService>();
+        context.GetCurrentContext().Returns(new UserIdentityContext { AppUserId = userId, TenantId = TenantId });
+        return context;
     }
 
     [Theory]

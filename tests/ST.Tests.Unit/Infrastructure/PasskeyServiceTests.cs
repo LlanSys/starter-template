@@ -7,6 +7,8 @@ using ST.Domain.Shared.Contracts.Common;
 using Fido2NetLib.Objects;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
+using ST.Domain.Shared.Contracts.Settings;
 
 namespace ST.Tests.Unit.Infrastructure;
 
@@ -17,7 +19,8 @@ public sealed class PasskeyServiceTests
         ServerDomain = "localhost",
         ServerName = "Test",
         Origins = new HashSet<string> { "https://localhost" }
-    }), Substitute.For<IIamUnitOfWork>(), Substitute.For<ICurrentTenantProvider>(), TimeProvider.System);
+    }), Substitute.For<IIamUnitOfWork>(), Substitute.For<ICurrentTenantProvider>(),
+        Options.Create(new PasskeySettings { ServerDomain = "localhost" }), TimeProvider.System);
 
     [Fact]
     public async Task RegistrationOptions_PreserveUserAndExcludeExistingCredential()

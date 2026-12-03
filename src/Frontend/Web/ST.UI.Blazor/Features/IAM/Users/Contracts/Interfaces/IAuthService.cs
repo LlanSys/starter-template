@@ -28,5 +28,6 @@ public interface IAuthService
     Task<AppResponse<PasskeyLoginOptionsResponse>> RequestPasskeyLoginOptionsAsync(RequestPasskeyLoginOptionsRequest request);
     Task<AppResponse<LoginResponse>> LoginWithPasskeyAsync(LoginWithPasskeyRequest request);
     Task<AppResponse<IReadOnlyList<PasskeyResponse>>> GetPasskeysAsync();
+    Task<AppResponse<bool>> RemovePasskeyAsync(Guid passkeyId);
     Task<AppResponse<bool>> LogoutAsync();
 }
