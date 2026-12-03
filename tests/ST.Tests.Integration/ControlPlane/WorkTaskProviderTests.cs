@@ -5,7 +5,9 @@ using ST.Domain.Features.ControlPlane.Auditing.Contracts.Repositories;
 using ST.Persistence.Features.ControlPlane.Tenants.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using ST.Domain.Features.ControlPlane.WorkTasks.Entities;
 using ST.Application.Features.ControlPlane.Modules;
 using ST.Domain.Features.ControlPlane.Kyc.Entities;
 using ST.Domain.Features.ControlPlane.Support.Entities;
@@ -163,6 +165,103 @@ public abstract class WorkTaskProviderTests<TFixture>(TFixture fixture) : IClass
         Assert.Equal(0, (await service.CountsAsync("kyc-review", CancellationToken.None)).Mine);
         Assert.False(plane.Database.HasPendingModelChanges());
         Assert.False(iam.Database.HasPendingModelChanges());
+    }
+
+    /// <summary>
+    /// Every API replica runs the reconciliation worker. When another reconciler resolves a stale assignment between
+    /// this one loading and saving it, reconciliation must not fail: it keeps its cursor and the row stays resolved.
+    /// </summary>
+    [Fact]
+    public async Task ReconcilingAssignmentAnotherReconcilerResolvedFirstIsNotAnError()
+    {
+        var connection = TestDatabaseProvider.WithDatabase(fixture, $"TaskReconcile_{Guid.CreateVersion7():N}");
+        var actor = new TaskActor();
+        var clock = TimeProvider.System;
+        var contender = new ResolveFirstInterceptor();
+
+        await using var plane = PlaneContext(connection, clock, actor, contender);
+        await plane.Database.MigrateAsync();
+        var now = clock.GetUtcNow();
+        var subject = Customer("Already provisioned");
+        subject.Approve(actor.ActorId, now, "provider-evidence");
+        subject.MarkAsActive();
+        plane.Tenants.Add(subject);
+
+        // The customer is active, so no provisioning-failed task is open for it: this assignment is stale.
+        var stale = new OperationalTaskAssignment("provisioning-failed", subject.Id, Guid.CreateVersion7(), now,
+            Tenant.PlatformTenantId, subject.DisplayName, now);
+
+        plane.TaskAssignments.Add(stale);
+        await plane.SaveChangesAsync();
+        plane.ChangeTracker.Clear();
+
+        contender.Resolve = async cancellationToken =>
+        {
+            await using var other = PlaneContext(connection, clock, actor);
+            var row = await other.TaskAssignments.SingleAsync(item => item.Id == stale.Id, cancellationToken);
+            row.Complete(now);
+            await other.SaveChangesAsync(cancellationToken);
+        };
+
+        using var unit = new ControlPlaneUnitOfWork(plane, new TenantRepository(plane), new DeploymentStampRepository(plane),
+            Substitute.For<IImpersonationRecordRepository>());
+
+        // ReconcileAsync reads only ControlPlane data, so the IAM-backed collaborators are not needed here.
+        var service = new WorkTaskService(unit, new WorkTaskSourceQuery(unit), null!, new TaskTenant(), actor, null!,
+            clock, NullLogger<WorkTaskService>.Instance);
+
+        var cursor = await service.ReconcileAsync("provisioning-failed", null, CancellationToken.None);
+
+        Assert.True(contender.Resolved);
+        Assert.Null(cursor);
+        await using var check = PlaneContext(connection, clock, actor);
+        var stored = await check.TaskAssignments.SingleAsync(item => item.Id == stale.Id);
+        Assert.NotNull(stored.CompletedAt);
+
+        // The losing reconciler's "Resolved" history event rolled back with its batch.
+        Assert.False(await check.TaskAssignmentEvents.AnyAsync(item => item.AssignmentId == stale.Id));
+    }
+
+    private ControlPlaneDBContext PlaneContext(string connection, TimeProvider clock, ICurrentActorProvider actor,
+        params IInterceptor[] interceptors)
+    {
+        // <db:PostgreSql>
+        if (fixture is PostgreSqlDbFixture)
+        {
+            return new ControlPlanePostgreSqlDBContext(new DbContextOptionsBuilder<ControlPlanePostgreSqlDBContext>()
+                .UseNpgsql(connection, options => options.MigrationsHistoryTable("__EFMigrationsHistory_ControlPlane"))
+                .AddInterceptors(interceptors).Options, clock, actor);
+        }
+        // </db:PostgreSql>
+        // <db:SqlServer>
+        if (fixture is MsSqlDbFixture)
+        {
+            return new ControlPlaneSqlServerDBContext(new DbContextOptionsBuilder<ControlPlaneSqlServerDBContext>()
+                .UseSqlServer(connection, options => options.MigrationsHistoryTable("__EFMigrationsHistory_ControlPlane"))
+                .AddInterceptors(interceptors).Options, clock, actor);
+        }
+        // </db:SqlServer>
+        throw TestDatabaseProvider.Unsupported(fixture);
+    }
+
+    /// <summary>Lets a competing reconciler resolve the row just before the context under test saves.</summary>
+    private sealed class ResolveFirstInterceptor : SaveChangesInterceptor
+    {
+        public Func<CancellationToken, Task>? Resolve { get; set; }
+
+        public bool Resolved { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Resolve is { } resolve && !Resolved)
+            {
+                Resolved = true;
+                await resolve(cancellationToken).ConfigureAwait(false);
+            }
+
+            return result;
+        }
     }
 
     private static Tenant Customer(string name)
