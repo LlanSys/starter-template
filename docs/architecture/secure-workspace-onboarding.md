@@ -8,6 +8,8 @@ The create-tenant form can record an optional initial administrator. Control Pla
 
 ## External sign-in
 
+A move to one multi-tenant Microsoft app and one Google client, with each workspace bound to its own Microsoft directories and Google Workspace domains, is proposed in [multi-tenant external sign-in](multi-tenant-external-sign-in.md). Until it is implemented, the setup below applies.
+
 Set the API `ExternalSignIn:PublicApiOrigin` to the central API origin visible to the browser and configure each approved Blazor origin in `ExternalSignIn:ClientOrigins`. Configure the Blazor `BackendApi:PublicBaseUrl` to the same public API origin. Keep `BackendApi:BaseUrl` as the server-to-server address. Configure only the providers you intend to expose.
 
 - Microsoft uses `EntraId:Enabled`, `TenantId`, `ClientId`, and `ClientSecret`. Register a single-tenant Entra application with a Web redirect URI at `/signin-oidc` on the public API. Use the Directory (tenant) ID, Application (client) ID, and client secret value.
