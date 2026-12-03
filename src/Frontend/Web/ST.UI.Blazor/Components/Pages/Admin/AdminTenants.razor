@@ -214,6 +214,12 @@
                 new DialogParameters { { nameof(TenantFrontendAddressDialog.TenantId), tenant.Id } },
                 new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
         }
+        else if (action == "Sign-in directories")
+        {
+            await DialogService.ShowAsync<TenantSignInDirectoriesDialog>($"Sign-In Directories - {tenant.DisplayName}",
+                new DialogParameters { { nameof(TenantSignInDirectoriesDialog.TenantId), tenant.Id } },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        }
         else if (action == "Manage modules")
         {
             await OpenModulesDialogAsync(tenant);
@@ -237,6 +243,7 @@
         var actions = new List<string>();
         var customer = tenant.Identifier is not ("default" or "vendor-demo");
         if (customer && AuthSession.HasPermission(PlatformPermissions.EditTenants)) actions.Add("App Address");
+        if (customer && AuthSession.HasPermission(PlatformPermissions.ViewTenants)) actions.Add("Sign-in directories");
         if (AuthSession.HasPermission(PlatformPermissions.ManageTenantModules)) actions.Add("Manage modules");
         if (customer && AuthSession.HasPermission(PlatformPermissions.ViewKyc)) actions.Add("KYC documents");
         if (customer && tenant.KycApprovedAt is null && AuthSession.HasPermission(PlatformPermissions.ApproveKyc)) actions.Add("Approve KYC");

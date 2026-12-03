@@ -15,6 +15,7 @@ public static class DeployedModuleManifest
         ["/admin/menus"] = "iam",
         ["/admin/org-settings"] = "core",
         ["/admin/support"] = "iam",
+        ["/admin/sign-in"] = "iam",
         ["/admin/iam"] = "iam",
         ["/admin/access-catalog"] = "iam",
         ["/admin/settings"] = "iam",

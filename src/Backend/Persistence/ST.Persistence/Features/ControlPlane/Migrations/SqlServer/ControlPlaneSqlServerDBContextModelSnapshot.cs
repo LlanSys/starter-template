@@ -1296,6 +1296,27 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.SqlServer
                         },
                         new
                         {
+                            Id = new Guid("0194f700-0000-7000-8000-0000000000a4"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            DisplayOrder = 95,
+                            Icon = "Login",
+                            IsActive = true,
+                            Key = "sign-in-directories",
+                            Kind = 0,
+                            ModuleKey = "iam",
+                            ParentKey = "admin-center",
+                            Path = "/admin/sign-in",
+                            PermissionKeys = "[\"sign_in.view\"]",
+                            Placement = "AdminCenter",
+                            RoleNames = "[]",
+                            RowVersion = new byte[0],
+                            ShowInNavigation = true,
+                            Title = "Sign-In Directories",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("0194f700-0000-7000-8000-000000000023"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",

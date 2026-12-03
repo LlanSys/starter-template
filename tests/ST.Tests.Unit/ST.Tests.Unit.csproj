@@ -44,6 +44,7 @@
   <ItemGroup>
     <Compile Include="../../src/Frontend/Web/ST.UI.Blazor/Features/Shared/OrgSettings/PresentationPreferences.cs" Link="PresentationPreferences.cs" />
     <Compile Include="../../src/Frontend/Web/ST.UI.Blazor/Features/IAM/Users/Utilities/OrganizationBranding.cs" Link="OrganizationBranding.cs" />
+    <Compile Include="../../src/Frontend/Web/ST.UI.Blazor/Features/IAM/ExternalSignIn/SignInBindingOutcome.cs" Link="SignInBindingOutcome.cs" />
     <Compile Include="../../src/Frontend/Web/ST.UI.Blazor/Components/Layout/PageErrorMessages.cs" Link="PageErrorMessages.cs" />
     <Compile Include="../../src/Frontend/Web/ST.UI.Blazor/Components/Layout/PageErrorMessage.cs" Link="PageErrorMessage.cs" />
     <Using Include="Xunit" />

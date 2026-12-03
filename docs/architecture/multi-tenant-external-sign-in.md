@@ -1,6 +1,6 @@
 # Multi-tenant Microsoft and Google sign-in
 
-Status: **accepted**; delivery steps 1 and 2a are implemented, the rest is not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
+Status: **accepted**; delivery steps 1 and 2 are implemented, the rest is not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
 
 ## Decision
 
@@ -181,7 +181,7 @@ Manual test before enabling in production:
 ## Delivery
 
 1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent. **Done.**
-2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused. Delivered in two parts: **2a** (backend, **done**) and **2b** (the Admin Center → Sign-in page and the `/iam/sign-in-binding` result page). Until step 3, Microsoft sign-in is still locked to the deployment's own directory, so only that directory can be bound.
+2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused. Delivered in two parts: **2a** (backend, **done**) and **2b** (**done**: the Admin Center → Sign-In Directories page at `/admin/sign-in`, the `/iam/sign-in-binding` result page, and a Control Panel → Tenants → *Sign-in directories* dialog for platform release). Until step 3, Microsoft sign-in is still locked to the deployment's own directory, so only that directory can be bound.
 3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
 4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above.
 5. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
@@ -195,6 +195,6 @@ Manual test before enabling in production:
 | 2026-12-03 | Can one directory serve several workspaces? | No. One active binding per directory or domain (rule 2), with platform-staff release for disputes. |
 | 2026-12-03 | Just-in-time accounts? | Designed now, delivered after invite-only. Per binding, off by default, through the normal admission path with a low-privilege role. |
 | 2026-12-03 | How are external identities keyed? | Microsoft by `tid` + `oid`, Google by issuer + `sub` (rule 9). Never by email. |
-| 2026-12-03 | Does the platform workspace bind the vendor's directory the same way? | Yes. Platform staff sign in with password and MFA, then bind through the same flow. |
+| 2026-12-03 | Does the platform workspace bind the vendor's directory the same way? | Yes. Platform staff sign in with password and MFA, then bind through the same flow. The migration grants `sign_in.view` and `sign_in.manage` only to provisioning-owned Tenant Administrator roles. Platform-workspace administrators (for example System Administrator) receive them through the existing audited permission grant when needed (decided 2026-12-03). Development seeding grants them automatically. |
 
 To confirm during implementation: the exact parameters Microsoft's v2 admin-consent endpoint needs for a sign-in-only app (its `scope` value), and that `oid` is present in v2 ID tokens with the `profile` scope.

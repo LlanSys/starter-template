@@ -8,7 +8,7 @@ public static class AdministrationPageAccess
         get;
     } =
     [
-        "menus.view", "tenant-settings.view", "roles.view", "roles.manage_permissions", "users.view", "support.approve"
+        "menus.view", "tenant-settings.view", "roles.view", "roles.manage_permissions", "users.view", "support.approve", "sign_in.view"
     ];
 
     public static bool CanOpen(string path, IEnumerable<string> permissions)
@@ -24,6 +24,7 @@ public static class AdministrationPageAccess
             "/admin/org-settings" => keys.Contains("tenant-settings.view"),
             "/admin/iam" => keys.Contains("roles.view") || keys.Contains("roles.manage_permissions") || keys.Contains("users.view"),
             "/admin/support" => keys.Contains("support.approve"),
+            "/admin/sign-in" => keys.Contains("sign_in.view"),
             _ => true
         };
     }
