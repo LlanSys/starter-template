@@ -7,8 +7,8 @@ public sealed class ExternalSignInSettings
     public string[] ClientOrigins { get; init; } = [];
 
     /// <summary>
-    /// When true, Microsoft and Google sign-in and Connect only work for people from a directory or domain bound to
-    /// the workspace. Off until workspaces have bound their directories (multi-tenant sign-in, delivery step 3).
+    /// Microsoft and Google sign-in and Connect only work for people from a directory or domain bound to the
+    /// workspace. On by default; an environment may turn it off only while its workspaces bind their directories.
     /// </summary>
-    public bool RequireDirectoryBinding { get; init; }
+    public bool RequireDirectoryBinding { get; init; } = true;
 }

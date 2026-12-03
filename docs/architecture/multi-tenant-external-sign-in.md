@@ -1,6 +1,6 @@
 # Multi-tenant Microsoft and Google sign-in
 
-Status: **accepted**; delivery steps 1 and 2 are implemented, the rest is not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
+Status: **accepted**; delivery steps 1–3 are implemented (multi-tenant Microsoft sign-in, directory bindings, enforcement on by default). Steps 4 (just-in-time accounts) and 5 (product ports) are not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
 
 ## Decision
 
@@ -12,7 +12,7 @@ In short: **bind the directory through the identity provider, authorize the work
 
 Not in scope: an app registration per customer, SAML, SCIM provisioning, and personal Microsoft accounts. Just-in-time accounts are designed now but delivered later (see that section). Until then, invitation, seat limits and account admission stay exactly as they are.
 
-## How it works today
+## How it worked before this change
 
 - `EntraId:TenantId` fixes the authority to `https://login.microsoftonline.com/{TenantId}` ([EntraIdSettings.cs](../../src/Backend/Infrastructure/ST.Infrastructure/Configuration/EntraIdSettings.cs)). Without `/v2.0` that is Microsoft's **v1** endpoint, so tokens carry the issuer `https://sts.windows.net/{tid}/`. Only people in that one directory can sign in.
 - Google uses one client (`GoogleSso`) and accepts any Google account.
@@ -182,7 +182,7 @@ Manual test before enabling in production:
 
 1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent. **Done.**
 2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused. Delivered in two parts: **2a** (backend, **done**) and **2b** (**done**: the Admin Center → Sign-In Directories page at `/admin/sign-in`, the `/iam/sign-in-binding` result page, and a Control Panel → Tenants → *Sign-in directories* dialog for platform release). Until step 3, Microsoft sign-in is still locked to the deployment's own directory, so only that directory can be bound.
-3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
+3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. **Done.** `ExternalSignIn:RequireDirectoryBinding` now defaults to `true`; an environment can set it to `false` only while its workspaces bind their directories (locally: `APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING`). Update `AGENTS.md` and the docs listed at the top.
 4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above.
 5. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
 

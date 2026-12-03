@@ -162,7 +162,7 @@ Default app endpoints:
 | Scalar | `http://localhost:8180/scalar/v1` |
 | Blazor UI | `http://startertemplate.localhost:8181` (plain `http://localhost:8181` also works, without passkeys) |
 
-For Docker sign-in, configure the `APP_GOOGLE_SSO_*` and `APP_ENTRA_SSO_*` values in the ignored `ops/local/.env` and enable the providers you configured. Give each local application its own Google client and Entra app registration, as in production. The default API callbacks are `http://localhost:8180/signin-google` and `http://localhost:8180/signin-oidc`; in another port slot use that slot's API port. Register the Entra app as **single tenant**: the Entra authority is built from `EntraId:TenantId`, and issuer validation accepts that one directory. Rerun the app deployment script to apply changes.
+For Docker sign-in, configure the `APP_GOOGLE_SSO_*` and `APP_ENTRA_SSO_*` values in the ignored `ops/local/.env` and enable the providers you configured. Give each local application its own Google client and Entra app registration, as in production. The default API callbacks are `http://localhost:8180/signin-google` and `http://localhost:8180/signin-oidc`; in another port slot use that slot's API port. Register the Entra app as **multitenant** and add `http://localhost:8180/api/v1/iam/auth/sso/bind/consent` as a redirect URI too. Microsoft and Google sign-in then work only from directories bound under Admin Center > Sign-In Directories; set `APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING=false` in `ops/local/.env` only while you bind yours. Rerun the app deployment script to apply changes.
 
 ### A web host name per local application
 

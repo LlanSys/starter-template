@@ -61,7 +61,7 @@ When a Key Vault belongs to an isolated stamp, keep secret names simple and alig
 | SignalR | Authenticated notification hub | `/hubs/notifications` | Implemented baseline |
 | Reporting | QuestPDF via reporting abstraction | `Reporting:QuestPdf:License` | Implemented baseline |
 | Payments | Payment gateway abstraction with NoOp, Stripe, and M-Pesa adapters | `Payments:Provider`, `Payments:Stripe:*`, `Payments:Mpesa:*` | Code-wired; provider credentials/callback smoke tests are environment-specific certification |
-| Entra ID SSO | Corporate OIDC sign-in | `EntraId:Enabled`, `EntraId:TenantId`, `EntraId:ClientId`, `EntraId:ClientSecret` | Issuer/subject binding, protected state and one-use exchanges implemented; live provider acceptance is environment-specific |
+| Entra ID SSO | Multi-tenant corporate OIDC sign-in | `EntraId:Enabled`, `EntraId:ClientId`, `EntraId:ClientSecret` (one multi-tenant app; no tenant ID) | Per-directory issuer validation, `tid`+`oid` identity keys, workspace directory bindings, protected state and one-use exchanges implemented; live provider acceptance is environment-specific |
 | Sign-in directory bindings | Workspace-bound Microsoft directories and Google domains | `ExternalSignIn:PublicApiOrigin` (binding links), `ExternalSignIn:RequireDirectoryBinding` (default `false`); Entra redirect URI `/api/v1/iam/auth/sso/bind/consent` | Bindings, links and platform release implemented; enforcement off until workspaces have bound their directories |
 | Passkeys/WebAuthn | Browser passkey authentication | `Passkeys:Enabled`, `ServerDomain` (the web app's host name), `ServerName`, `Origins` (the web app's HTTPS origins) | Persisted, one-use challenges and ownership checks implemented. No hard-coded fallback: outside Development the domain and origins must be configured, or start-up fails |
 | Password recovery | Email OTP or email reset link | `PasswordRecovery:Mode`, `PasswordRecovery:ResetPath`, `EmailSettings:ClientBaseUrl` | Implemented; exactly one mode is active per deployment |
@@ -138,11 +138,10 @@ dotnet user-secrets set "Payments:Mpesa:StkQueryEndpoint" "https://sandbox.safar
 dotnet user-secrets set "Payments:Mpesa:CallbackUrlBase" "https://<public-api-host>" --project src\Backend\Api\ST.Api\ST.Api.csproj
 ```
 
-Entra ID SSO is off by default. Enable it only after registering the application in Microsoft Entra ID, adding the redirect URI matching `EntraId:CallbackPath`, and adding the optional ID token claim `xms_edov` (Token configuration). Invitation acceptance with Microsoft needs `xms_edov=true`:
+Entra ID SSO is off by default. Enable it only after registering the application in Microsoft Entra ID as **multitenant** (*Accounts in any organizational directory*), adding the redirect URIs matching `EntraId:CallbackPath` and `/api/v1/iam/auth/sso/bind/consent`, and adding the optional ID token claim `xms_edov` (Token configuration). Invitation acceptance with Microsoft needs `xms_edov=true`. Each workspace then binds its directory under Admin Center > Sign-In Directories before its people can use Microsoft sign-in:
 
 ```powershell
 dotnet user-secrets set "EntraId:Enabled" "true" --project src\Backend\Api\ST.Api\ST.Api.csproj
-dotnet user-secrets set "EntraId:TenantId" "<tenant-id>" --project src\Backend\Api\ST.Api\ST.Api.csproj
 dotnet user-secrets set "EntraId:ClientId" "<app-client-id>" --project src\Backend\Api\ST.Api\ST.Api.csproj
 dotnet user-secrets set "EntraId:ClientSecret" "<app-client-secret>" --project src\Backend\Api\ST.Api\ST.Api.csproj
 ```
@@ -167,7 +166,7 @@ Provider-specific values to collect when enabling each integration:
 | Twilio SendGrid email | Testing production-style email delivery | `EmailSettings:Provider=SendGrid`, `EmailSettings:SendGrid:ApiKey`, `EmailSettings:FromAddress`, `EmailSettings:ClientBaseUrl` |
 | Stripe payments | Testing card/checkout flow | `Payments:Provider=Stripe` or per-request provider selection, `Payments:Stripe:SecretKey`, `Payments:Stripe:WebhookSigningSecret`, `Payments:Stripe:SuccessUrl`, `Payments:Stripe:CancelUrl` |
 | M-Pesa Daraja | Testing STK Push/query flow | `Payments:Provider=Mpesa` or per-request provider selection, `Payments:Mpesa:ConsumerKey`, `Payments:Mpesa:ConsumerSecret`, `Payments:Mpesa:ShortCode`, `Payments:Mpesa:PassKey`, endpoints, and public callback URL |
-| Entra ID SSO | Testing corporate OIDC login | `EntraId:Enabled=true`, `EntraId:TenantId`, `EntraId:ClientId`, `EntraId:ClientSecret` |
+| Entra ID SSO | Testing corporate OIDC login | `EntraId:Enabled=true`, `EntraId:ClientId`, `EntraId:ClientSecret`, and a bound directory |
 | Azure Service Bus | Testing Azure messaging transport | `Messaging:Transport=AzureServiceBus`, `Messaging:AzureServiceBus:ConnectionString` |
 
 Enable Entra ID after its app registration, intended directory audience and redirect configuration are ready. Enable Azure Service Bus when the selected service and its credentials or identity permissions are available. Keep unconfigured integrations disabled; cloud deployment remains controlled separately by the repository deployment switch.
@@ -238,7 +237,6 @@ Payments__Mpesa__CallbackUrlBase=https://your-api
 
 # Entra ID SSO
 EntraId__Enabled=false
-EntraId__TenantId=<tenant-id>
 EntraId__ClientId=<client-id>
 EntraId__ClientSecret=<key-vault-reference>
 
