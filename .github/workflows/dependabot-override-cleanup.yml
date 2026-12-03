@@ -5,11 +5,13 @@ name: Dependabot Override Cleanup
 # with NU1013. This workflow strips the override from Dependabot pull requests so the central
 # version in Directory.Packages.props applies instead.
 #
-# pull_request_target runs with a write token and repository secrets. It never builds or runs
-# code from the pull request: it only rewrites project XML and pushes.
+# It uses pull_request, not pull_request_target: GitHub restricts pull_request_target on public
+# repositories by default. A pull_request run that Dependabot starts gets a read-only GITHUB_TOKEN
+# and only Dependabot secrets, so DEPENDABOT_FIXUP_TOKEN must be a Dependabot secret. It never
+# builds or runs code from the pull request: it only rewrites project XML and pushes.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     branches: [main]
 
@@ -23,8 +25,11 @@ concurrency:
 jobs:
   strip-version-overrides:
     name: Strip VersionOverride from Dependabot changes
+    # Only runs Dependabot itself starts get the Dependabot secrets. A push by anyone else, including
+    # this workflow's own fix-up push, runs with Actions secrets instead, so skip it.
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
@@ -36,7 +41,7 @@ jobs:
       - name: Require push token
         run: |
           if [ -z "$FIXUP_TOKEN" ]; then
-            echo "::error::Repository secret DEPENDABOT_FIXUP_TOKEN is not set. See docs/development/package-management.md."
+            echo "::error::Dependabot secret DEPENDABOT_FIXUP_TOKEN is not set (Settings > Secrets and variables > Dependabot). See docs/development/package-management.md."
             exit 1
           fi
       - name: Checkout pull request branch
