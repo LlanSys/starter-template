@@ -1,6 +1,6 @@
 # Multi-tenant Microsoft and Google sign-in
 
-Status: **proposed**. Nothing here is implemented yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
+Status: **accepted**; delivery step 1 is implemented, the rest is not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
 
 ## Decision
 
@@ -22,8 +22,8 @@ Not in scope: an app registration per customer, SAML, SCIM provisioning, and per
   - **Connect:** a signed-in user confirms their password in Account security ([ExternalIdentityConnection](../../src/Backend/Infrastructure/ST.Infrastructure/Features/IAM/Users/Contracts/Implementations/Services/ExternalIdentityConnection.cs)).
   - **Invitation:** a first-administrator invitation is accepted with its secret token, and the provider's email must equal the invited email (`AdministratorInvitationService.AcceptExternalAsync`).
 - Sign-in afterwards uses only `FindByLoginAsync` ([ProcessSsoLogin](../../src/Backend/Infrastructure/ST.Infrastructure/Features/IAM/AspNetCoreIdentity/CommandHandlers/ProcessSsoLogin.cs)).
-- For the invitation email, Google requires `email_verified=true`. **Microsoft's `email` claim is used unchecked.** Entra doesn't verify that claim, because any directory's administrator can set a user's email to any address.
-- `EntraId:AutoLinkByVerifiedEmail` is bound but never read.
+- For the invitation email, Google requires `email_verified=true`. Microsoft's `email` claim used to be accepted unchecked, although any directory's administrator can set a user's email to any address. Since delivery step 1, it counts only with `xms_edov=true` ([ExternalEmailProof](../../src/Backend/Api/ST.Api/Features/IAM/Users/Controllers/ExternalEmailProof.cs)).
+- The unused `EntraId:AutoLinkByVerifiedEmail` setting was removed in step 1.
 
 ## Rules
 
@@ -120,7 +120,6 @@ Customers who want tighter control can also turn on Entra's *User assignment req
 ## Configuration
 
 - `EntraId:TenantId` is no longer the authority. The handler uses `https://login.microsoftonline.com/organizations/v2.0`. `TenantId` is removed, and the settings validation then requires only `ClientId` and `ClientSecret`.
-- `EntraId:AutoLinkByVerifiedEmail` is removed from settings and every `appsettings*.json`.
 - **Entra app registration:**
   - Supported account types: *Accounts in any organizational directory (multitenant)*.
   - ID token optional claim: `xms_edov`.
@@ -179,7 +178,7 @@ Manual test before enabling in production:
 
 ## Delivery
 
-1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent.
+1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent. **Done.**
 2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused.
 3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
 4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above.

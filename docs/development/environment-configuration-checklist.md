@@ -137,7 +137,7 @@ dotnet user-secrets set "Payments:Mpesa:StkQueryEndpoint" "https://sandbox.safar
 dotnet user-secrets set "Payments:Mpesa:CallbackUrlBase" "https://<public-api-host>" --project src\Backend\Api\ST.Api\ST.Api.csproj
 ```
 
-Entra ID SSO is off by default. Enable it only after registering the application in Microsoft Entra ID and adding the redirect URI matching `EntraId:CallbackPath`:
+Entra ID SSO is off by default. Enable it only after registering the application in Microsoft Entra ID, adding the redirect URI matching `EntraId:CallbackPath`, and adding the optional ID token claim `xms_edov` (Token configuration). Invitation acceptance with Microsoft needs `xms_edov=true`:
 
 ```powershell
 dotnet user-secrets set "EntraId:Enabled" "true" --project src\Backend\Api\ST.Api\ST.Api.csproj

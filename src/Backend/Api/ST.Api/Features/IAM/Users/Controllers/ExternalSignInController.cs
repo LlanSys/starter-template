@@ -131,8 +131,7 @@ public sealed class ExternalSignInController(
         }
 
         var invitationId = Guid.TryParse(ReadState("st_invitation"), out var parsed) ? (Guid?)parsed : null;
-        var verifiedEmail = provider == "Google" && !string.Equals(external.Principal.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase)
-            ? null : external.Principal.FindFirstValue("email");
+        var verifiedEmail = ExternalEmailProof.VerifiedEmail(provider, external.Principal);
 
         var result = await sender.Send(new ProcessSsoLoginCommand(provider, providerKey,
             invitationId, ReadState("st_invitation_token"), verifiedEmail), cancellationToken).ConfigureAwait(false);
