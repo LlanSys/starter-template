@@ -1,4 +1,5 @@
 using ST.Domain.Features.IAM.PlatformStaff.Entities;
+using ST.Domain.Features.IAM.ExternalSignIn.Entities;
 using ST.Persistence.Features.IAM.Users.Repositories;
 using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Shared.Contracts;
@@ -51,4 +52,6 @@ public sealed class IamUnitOfWork(
     public IRepository<MenuRoute> MenuRouteRepository { get; } = new Repository<MenuRoute>(context);
     public IPasskeyChallengeRepository PasskeyChallengeRepository { get; } = new IamPasskeyChallengeRepository(context);
     public IRepository<Fido2Credential> Fido2CredentialRepository { get; } = new Repository<Fido2Credential>(context);
+    public IRepository<WorkspaceSignInBinding> SignInBindingRepository { get; } = new Repository<WorkspaceSignInBinding>(context);
+    public IRepository<SignInBindingRequest> SignInBindingRequestRepository { get; } = new Repository<SignInBindingRequest>(context);
 }

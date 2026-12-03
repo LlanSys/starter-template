@@ -40,6 +40,8 @@ internal static class PermissionSeed
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10702", "Shared", "payments", "create", "Initiate payment checkout flows."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b10703", "Shared", "payments", "admin", "Manage M-Pesa payment administration actions."),
         Create("0194f700-0000-7000-8000-000000000092", "Shared", "tasks", "assign", "Assign operational tasks within this workspace."),
+        Create("0194f700-0000-7000-8000-0000000000a1", "IAM", "sign_in", "view", "View the Microsoft directories and Google domains bound for sign-in."),
+        Create("0194f700-0000-7000-8000-0000000000a2", "IAM", "sign_in", "manage", "Connect and remove Microsoft directories and Google domains for sign-in."),
         .. PlatformItems
     ];
 
@@ -52,6 +54,7 @@ internal static class PermissionSeed
         Create("0194f700-0000-7000-8000-000000000094", "ControlPlane", "control_plane", "view_platform_staff", "View platform staff and their access history."),
         Create("0194f700-0000-7000-8000-000000000095", "ControlPlane", "control_plane", "manage_platform_staff", "Manage platform staff membership and operation grants."),
         Create("0194f700-0000-7000-8000-000000000093", "ControlPlane", "control_plane", "manage_tasks", "Assign platform operational tasks."),
+        Create("0194f700-0000-7000-8000-0000000000a3", "ControlPlane", "control_plane", "release_sign_in_binding", "Platform operation: release a workspace's sign-in directory binding."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b12001", "ControlPlane", "control_plane", "view_tenants", "Platform operation: view tenants."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b12002", "ControlPlane", "control_plane", "create_tenants", "Platform operation: create tenants."),
         Create("018fd81d-2c94-7ad0-a4a3-f1edb9b12003", "ControlPlane", "control_plane", "edit_tenants", "Platform operation: edit tenants."),

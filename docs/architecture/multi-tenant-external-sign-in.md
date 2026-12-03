@@ -1,6 +1,6 @@
 # Multi-tenant Microsoft and Google sign-in
 
-Status: **accepted**; delivery step 1 is implemented, the rest is not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
+Status: **accepted**; delivery steps 1 and 2a are implemented, the rest is not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
 
 ## Decision
 
@@ -33,9 +33,10 @@ Not in scope: an app registration per customer, SAML, SCIM provisioning, and per
 4. **Google is bound by `hd`, never by email domain.** A Google token without `hd` (consumer Gmail) is refused for any workspace with a Google binding. `email_verified` must be `true` wherever an email is used.
 5. **A binding needs two gates, and only signed tokens count.**
    - **Gate 1 (this application):** a workspace administrator asks for the binding.
-   - **Gate 2 (the identity provider):** for Microsoft, a directory administrator grants admin consent, and a sign-in from that directory then produces a **signed** token. For Google, a verified user of that Google Workspace signs in.
+   - **Gate 2 (the identity provider):** for Microsoft, admin consent is requested first, and a sign-in from that directory then produces a **signed** token. For Google, a verified user of that Google Workspace signs in.
+   - **What the gates actually prove** (confirmed against Microsoft's documentation, 2026-12-03): the admin-consent reply is entirely unsigned, including `admin_consent=True`. Someone who starts the flow from their own workspace can skip the real consent page and craft that reply. The effective proof is therefore the **signed sign-in from the directory**. Whether an ordinary member of a customer's directory can complete it depends on that customer's Entra *user consent* setting: if users may consent to apps themselves, a non-admin member could bind their organization's directory. Rule 2 (one directory, one workspace) and platform-staff release limit the damage, as for Google.
    - The directory comes only from the signed token. It is never typed in. It is never taken from the admin-consent redirect, whose `tenant` and `admin_consent` values are unsigned URL parameters that anyone can forge.
-6. **Directory roles are not checked.** Don't read Entra `wids` (directory role IDs). Microsoft's admin-consent step already requires a user who can grant consent for their organization, including custom roles and PIM. Who may change workspace settings is decided by this application's own permissions.
+6. **Directory roles are not checked.** Don't read Entra `wids` (directory role IDs). Admin consent is still requested, because many organizations need it before anyone can sign in, but it isn't treated as proof (rule 5). Who may change workspace settings is decided by this application's own permissions.
 7. **No binding, no sign-in.** If a workspace has no active binding for a provider, that provider's sign-in and Connect are unavailable for it. The only exceptions are invitation acceptance (rule 8) and the binding flow itself.
 8. **A Microsoft email is trusted only when Microsoft says the domain is verified.** For invitation acceptance, and for any email used to create an account, a Microsoft email counts as proven only when the ID token has `xms_edov=true`. That is the optional "email domain owner verified" claim, configured on the app registration. Google needs `email_verified=true`. If the workspace has bindings, the token's directory must also match one. A workspace's first administrator accepts before any binding exists, so the verified-email check is what protects that step.
 9. **External identities are keyed by stable provider identifiers, never by email.**
@@ -84,11 +85,12 @@ This follows the existing rules for client submission links: hashed at rest, exp
 
 **Bind a Microsoft directory** (Admin Center → Sign-in):
 
-1. A workspace administrator holds `sign_in.manage` and is in a current session verified with MFA (the existing `PlatformAccess.HasMfa` check). The session must not be a support or Demo proxy. They choose "Connect Microsoft directory". The API creates a `SignInBindingRequest` and shows its link once, with a **Copy link** button: `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/{ticket}`.
+1. A workspace administrator holds `sign_in.manage` and is in a current session verified with MFA (the existing `PlatformAccess.HasMfa` check). The session must not be a support or Demo proxy. They choose "Connect Microsoft directory". The API creates a `SignInBindingRequest` and shows its link once, with a **Copy link** button: `{PublicApiOrigin}/api/v1/iam/auth/sso/bind?workspace={workspaceId}&ticket={ticket}`.
 2. The administrator opens the link if they are also their company's Entra administrator. Otherwise they send it to their IT administrator, who doesn't need an account in this application.
 3. The link page checks the ticket and redirects to Microsoft's admin consent for this app (`/organizations/v2.0/adminconsent`). The ticket travels in data-protected `state`, never in plain form.
 4. On the consent callback, if `admin_consent=True`, the API keeps the reported `tenant` only as an expectation. Then it starts a normal OIDC sign-in with `st_binding` state.
 5. On the sign-in callback, the **signed** token's `tid` must equal the expected tenant. Only then is the binding created, the request consumed, and the event audited (`SignInBindingAdded`). If the directory is already bound elsewhere, the request ends with the rule 2 message.
+6. The person is sent to `{app origin}/iam/sign-in-binding?result=connected|taken|consent|directory|invalid|failed` on the workspace's own app address (or the first `ExternalSignIn:ClientOrigins` entry). The address never contains directory details. Without any client origin, a plain text message is shown instead.
 
 **Bind a Google domain:** steps 1–2 as above. Then the link starts a Google sign-in directly, because Google has no admin-consent step for basic sign-in. The signed token must have `hd` and `email_verified=true`.
 
@@ -123,7 +125,7 @@ Customers who want tighter control can also turn on Entra's *User assignment req
 - **Entra app registration:**
   - Supported account types: *Accounts in any organizational directory (multitenant)*.
   - ID token optional claim: `xms_edov`.
-  - Web redirect URIs for the sign-in callback and the admin-consent callback, per public API origin, including each deployment stamp.
+  - Web redirect URIs for the sign-in callback and the admin-consent callback (`{PublicApiOrigin}/api/v1/iam/auth/sso/bind/consent`), per public API origin, including each deployment stamp.
   - Publisher verification, which needs a Microsoft partner (MPN) ID. Without it, many organizations can't consent to the app.
 - **Google:** the OAuth consent screen user type is *External*, with scopes `openid email profile`. These are non-sensitive scopes, so expect brand verification only.
 - **Isolated deployment stamps** may share the app registration (register each stamp's redirect URIs) or use their own.
@@ -179,7 +181,7 @@ Manual test before enabling in production:
 ## Delivery
 
 1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent. **Done.**
-2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused.
+2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused. Delivered in two parts: **2a** (backend, **done**) and **2b** (the Admin Center → Sign-in page and the `/iam/sign-in-binding` result page). Until step 3, Microsoft sign-in is still locked to the deployment's own directory, so only that directory can be bound.
 3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
 4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above.
 5. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
@@ -189,7 +191,7 @@ Manual test before enabling in production:
 | Date | Question | Decision |
 | --- | --- | --- |
 | 2026-12-03 | Must existing Microsoft account links survive the switch? | No; none exist. No upgrade code; affected users reconnect once. |
-| 2026-12-03 | Must the binding user hold a directory administrator role (`wids`)? | Don't check `wids`. Microsoft's admin consent enforces directory authority (rule 6); this application's permissions control who may change workspace settings. Bind only from a signed token after consent (rule 5). |
+| 2026-12-03 | Must the binding user hold a directory administrator role (`wids`)? | Don't check `wids`. Request admin consent, but bind only from a signed token after it (rule 5); this application's permissions control who may change workspace settings (rule 6). Corrected 2026-12-03: the consent reply is unsigned, so a member of a directory that allows user consent can bind it too; rule 2 and platform release limit that. |
 | 2026-12-03 | Can one directory serve several workspaces? | No. One active binding per directory or domain (rule 2), with platform-staff release for disputes. |
 | 2026-12-03 | Just-in-time accounts? | Designed now, delivered after invite-only. Per binding, off by default, through the normal admission path with a low-privilege role. |
 | 2026-12-03 | How are external identities keyed? | Microsoft by `tid` + `oid`, Google by issuer + `sub` (rule 9). Never by email. |

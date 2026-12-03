@@ -32,6 +32,7 @@ public static class PlatformPermissions
     public const string ApproveKyc = "control_plane.approve_kyc";
     public const string ManageKycRetention = "control_plane.manage_kyc_retention";
     public const string ManageKycHolds = "control_plane.manage_kyc_holds";
+    public const string ReleaseSignInBinding = "control_plane.release_sign_in_binding";
 
     public static IReadOnlySet<string> All
     {
@@ -65,6 +66,7 @@ public static class PlatformPermissions
         ApproveKyc,
         ManageKycRetention,
         ManageKycHolds,
+        ReleaseSignInBinding,
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     public static bool IsDefined(string permission)

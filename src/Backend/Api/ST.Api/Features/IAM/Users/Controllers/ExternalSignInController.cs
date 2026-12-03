@@ -6,6 +6,7 @@ using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using ST.Api.Common.Controllers;
 using ST.Application.Features.ControlPlane.Tenants.Contracts;
+using ST.Application.Features.IAM.ExternalSignIn.Contracts.Interfaces;
 using ST.Application.Features.IAM.Users.Commands;
 using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using ST.Domain.Features.ControlPlane.Contracts;
@@ -29,11 +31,14 @@ namespace ST.Api.Features.IAM.Users.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/iam/auth/sso")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ExternalSignInController(
+public sealed partial class ExternalSignInController(
     ISender sender, IAuthenticationSchemeProvider schemes, IControlPlaneUnitOfWork plane,
     IWorkspaceTenantOverride workspace, IAdministratorInvitationService invitations, IExternalIdentityConnection connections,
     IOptions<ExternalSignInSettings> configuration,
-    IOptions<OrgSettings> hostSettings) : BaseController
+    IOptions<OrgSettings> hostSettings,
+    IOptions<EntraIdSettings> entraId,
+    IDataProtectionProvider dataProtection,
+    ISignInDirectoryPolicy directories) : BaseController
 {
     [HttpGet("providers")]
     [AllowAnonymous]
@@ -103,6 +108,19 @@ public sealed class ExternalSignInController(
         var items = external.Properties.Items;
         string? ReadState(string key) => items.TryGetValue(key, out var value) ? value : null;
 
+        if (ReadState("st_binding") is { } bindingTicket)
+        {
+            if (!Guid.TryParse(ReadState("st_tenant"), out var bindingTenant) || ReadState("st_provider") is not { } bindingProvider
+                || !await IsWorkspaceActiveAsync(bindingTenant, cancellationToken).ConfigureAwait(false)
+                || !await IsEnabledAsync(bindingProvider).ConfigureAwait(false))
+            {
+                return BadRequest("External sign-in could not be verified for this workspace.");
+            }
+
+            return await CompleteBindingAsync(bindingTenant, bindingProvider, bindingTicket, external.Principal,
+                ReadState("st_expected_directory"), cancellationToken).ConfigureAwait(false);
+        }
+
         if (!Guid.TryParse(ReadState("st_tenant"), out var tenantId)
             || (await ValidateReturnUrlAsync(ReadState("st_return"), tenantId, cancellationToken).ConfigureAwait(false)) is not { } returnUrl
             || !await IsWorkspaceActiveAsync(tenantId, cancellationToken).ConfigureAwait(false)
@@ -122,6 +140,13 @@ public sealed class ExternalSignInController(
         }
 
         var providerKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{issuer}\n{subject}")));
+
+        if (configuration.Value.RequireDirectoryBinding
+            && !await IsDirectoryAllowedAsync(provider, external.Principal, ReadState("st_invitation") is not null,
+                cancellationToken).ConfigureAwait(false))
+        {
+            return Redirect(QueryHelpers.AddQueryString(returnUrl, "error", "identity"));
+        }
 
         if (ReadState("st_connection") is { } ticket)
         {

@@ -237,7 +237,7 @@ public sealed class ApplicationLayerTests
             "ST.Application");
 
         var iamRoot = Path.Combine(applicationRoot, "Features", "IAM");
-        string[] approvedFeatureRoots = ["Users", "Permissions", "Menus", "ReferenceData"];
+        string[] approvedFeatureRoots = ["Users", "Permissions", "Menus", "ReferenceData", "ExternalSignIn"];
 
         var misplacedArtifacts = Directory
             .EnumerateFiles(iamRoot, "*.cs", SearchOption.AllDirectories)
