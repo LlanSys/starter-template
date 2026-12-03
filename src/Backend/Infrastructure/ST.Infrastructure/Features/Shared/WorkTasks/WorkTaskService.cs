@@ -193,7 +193,20 @@ internal sealed partial class WorkTaskService(IControlPlaneUnitOfWork unit, Work
             await unit.TaskAssignmentEvents.CreateAsync(new OperationalTaskAssignmentEvent(item.Id, ICurrentActorProvider.SystemActor,
                 "Resolved", item.AssigneeUserId, item.AssigneeUserId, now), cancellationToken).ConfigureAwait(false);
         }
-        await unit.CompleteAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await unit.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // Every API replica runs the reconciliation worker, so another reconciler (or an assignment change) can
+            // update one of these rows first. The batch rolls back as a whole; revisit the same window next time,
+            // when rows already resolved elsewhere are no longer open.
+            LogReconcileConflict(logger, exception);
+            return after;
+        }
+
         return records[^1].Id;
     }
 
@@ -248,6 +261,9 @@ internal sealed partial class WorkTaskService(IControlPlaneUnitOfWork unit, Work
     {
         return AppResponses.Failure<bool>(new AppError(ErrorType.Conflict, "TASK_ASSIGNMENT_CHANGED", "This task changed. Refresh the queue before assigning it."));
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Task reconciliation met a concurrent change; the same tasks will be reconciled again.")]
+    private static partial void LogReconcileConflict(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Concurrent task assignment rejected; reload the task before retrying.")]
     private static partial void LogConflict(ILogger logger, Exception exception);
