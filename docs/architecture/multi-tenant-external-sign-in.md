@@ -4,15 +4,19 @@ Status: **proposed**. Nothing here is implemented yet. When it is, update `AGENT
 
 ## Decision
 
-Each deployment uses **one multi-tenant Microsoft Entra app registration** and **one Google OAuth client**. A person from any Microsoft organization or Google Workspace can authenticate with Microsoft or Google. The application then decides whether they may enter a workspace. Each workspace is bound to the Microsoft directories (`tid`) and Google Workspace domains (`hd`) its people come from. A sign-in whose token is from anywhere else is refused, even though Microsoft or Google authenticated it.
+Each deployment uses **one multi-tenant Microsoft Entra app registration** and **one Google OAuth client**. Anyone with a work account in any Microsoft organization or Google Workspace can authenticate with Microsoft or Google. The application then decides whether they may enter a workspace.
 
-Not in scope: an app registration per customer, SAML, SCIM provisioning, personal Microsoft accounts, and creating accounts on first sign-in (just-in-time provisioning). Invitation, seat limits and account admission stay exactly as they are.
+Each workspace is bound to the Microsoft directories (`tid`) and Google Workspace domains (`hd`) its people come from. A directory or domain can belong to only one workspace. A sign-in whose token comes from anywhere else is refused, even though Microsoft or Google authenticated it.
+
+In short: **bind the directory through the identity provider, authorize the workspace in this application, and control account creation by workspace policy.**
+
+Not in scope: an app registration per customer, SAML, SCIM provisioning, and personal Microsoft accounts. Just-in-time accounts are designed now but delivered later (see that section). Until then, invitation, seat limits and account admission stay exactly as they are.
 
 ## How it works today
 
 - `EntraId:TenantId` fixes the authority to `https://login.microsoftonline.com/{TenantId}` ([EntraIdSettings.cs](../../src/Backend/Infrastructure/ST.Infrastructure/Configuration/EntraIdSettings.cs)). Without `/v2.0` that is Microsoft's **v1** endpoint, so tokens carry the issuer `https://sts.windows.net/{tid}/`. Only people in that one directory can sign in.
 - Google uses one client (`GoogleSso`) and accepts any Google account.
-- `ConfigureExternalProvider` ([DependencyInjection.cs](../../src/Backend/Infrastructure/ST.Infrastructure/Extensions/DependencyInjection.cs)) records the validated issuer as `st_validated_issuer`. It also requires `sub`.
+- `ConfigureExternalProvider` ([DependencyInjection.cs](../../src/Backend/Infrastructure/ST.Infrastructure/Extensions/DependencyInjection.cs)) records the validated issuer as `st_validated_issuer` and requires `sub`.
 - [ExternalSignInController](../../src/Backend/Api/ST.Api/Features/IAM/Users/Controllers/ExternalSignInController.cs) resolves the workspace before the challenge and protects it in the OIDC state (`st_tenant`). On the callback it builds the login key `SHA256(issuer + "\n" + sub)`.
 - An external identity reaches an account in only two ways. Neither links by email:
   - **Connect:** a signed-in user confirms their password in Account security ([ExternalIdentityConnection](../../src/Backend/Infrastructure/ST.Infrastructure/Features/IAM/Users/Contracts/Implementations/Services/ExternalIdentityConnection.cs)).
@@ -23,17 +27,27 @@ Not in scope: an app registration per customer, SAML, SCIM provisioning, persona
 
 ## Rules
 
-1. **The workspace is resolved first, then the directory is checked.** Never look up the workspace from `tid` or `hd`. The callback already knows the workspace from the protected state. The token's directory must be one of that workspace's active bindings for that provider. One workspace may have several bindings, and one directory may be bound to several workspaces.
-2. **Microsoft issuer is validated per directory, not disabled.** The token's `tid` must be a GUID and its `iss` must equal exactly `https://login.microsoftonline.com/{tid}/v2.0`. This only affects the external OIDC handlers; the API's own bearer tokens keep their single configured issuer.
-3. **Google is bound by `hd`, never by email domain.** A Google token without `hd` (consumer Gmail) is refused for any workspace with a Google binding. `email_verified` must be `true` wherever an email is used.
-4. **Bindings come from a validated sign-in, never from typed text.** A workspace administrator binds a directory by completing a Microsoft or Google sign-in. The `tid` or `hd` is taken from that validated token. Directory IDs aren't secret, so an administrator must never be able to paste one in.
-5. **No binding, no sign-in.** If a workspace has no active binding for a provider, that provider's sign-in and Connect are unavailable for it. The one exception is invitation acceptance (rule 6).
-6. **A Microsoft email is trusted only when Microsoft says the domain is verified.** For invitation acceptance, a Microsoft email counts as proven only when the ID token has `xms_edov=true` (email domain owner verified, an optional claim configured on the app registration). Google needs `email_verified=true`. If the workspace has bindings, the token's directory must also match one. A workspace's first administrator accepts before any binding exists, so the verified-email check is what protects that step.
-7. **Account links don't change meaning.** Links stay keyed by validated issuer and subject. The v2 issuer contains `tid`, so one key can never match across directories.
+1. **The workspace is resolved first, then the directory is checked.** Never route a sign-in by `tid` or `hd`. The callback already knows the workspace from the protected state, and the token's directory must be one of that workspace's active bindings for that provider.
+2. **One directory or domain, one workspace.** An active binding for a given provider and directory is unique across the whole database. A workspace may have several directories.
+3. **The Microsoft issuer is validated per directory, not switched off.** The token's `tid` must be a GUID, and its `iss` must equal exactly `https://login.microsoftonline.com/{tid}/v2.0`. This affects only the external OIDC handlers. The API's own bearer tokens keep their single configured issuer.
+4. **Google is bound by `hd`, never by email domain.** A Google token without `hd` (consumer Gmail) is refused for any workspace with a Google binding. `email_verified` must be `true` wherever an email is used.
+5. **A binding needs two gates, and only signed tokens count.**
+   - **Gate 1 (this application):** a workspace administrator asks for the binding.
+   - **Gate 2 (the identity provider):** for Microsoft, a directory administrator grants admin consent, and a sign-in from that directory then produces a **signed** token. For Google, a verified user of that Google Workspace signs in.
+   - The directory comes only from the signed token. It is never typed in. It is never taken from the admin-consent redirect, whose `tenant` and `admin_consent` values are unsigned URL parameters that anyone can forge.
+6. **Directory roles are not checked.** Don't read Entra `wids` (directory role IDs). Microsoft's admin-consent step already requires a user who can grant consent for their organization, including custom roles and PIM. Who may change workspace settings is decided by this application's own permissions.
+7. **No binding, no sign-in.** If a workspace has no active binding for a provider, that provider's sign-in and Connect are unavailable for it. The only exceptions are invitation acceptance (rule 8) and the binding flow itself.
+8. **A Microsoft email is trusted only when Microsoft says the domain is verified.** For invitation acceptance, and for any email used to create an account, a Microsoft email counts as proven only when the ID token has `xms_edov=true`. That is the optional "email domain owner verified" claim, configured on the app registration. Google needs `email_verified=true`. If the workspace has bindings, the token's directory must also match one. A workspace's first administrator accepts before any binding exists, so the verified-email check is what protects that step.
+9. **External identities are keyed by stable provider identifiers, never by email.**
+   - Microsoft: `SHA256("entra\n" + tid + "\n" + oid)`. `oid` is the user's stable ID within the directory; SCIM would also use it.
+   - Google: `SHA256(issuer + "\n" + sub)`, as today.
+   - `tid`, `oid` and `sub` must be present and well-formed, or the sign-in is refused.
 
 ## Data model
 
-A new IAM-owned, tenant-scoped entity, `WorkspaceSignInBinding`, in `Features/IAM/ExternalSignIn`:
+All new data is IAM-owned and tenant-scoped, in `Features/IAM/ExternalSignIn`. Every entity has explicit EF configuration. Migrations come in pairs (`IamSqlServerDBContext`, `IamPostgreSqlDBContext`), with explicit output directories.
+
+**`WorkspaceSignInBinding`**, one per bound directory or domain:
 
 | Field | Notes |
 | --- | --- |
@@ -41,31 +55,67 @@ A new IAM-owned, tenant-scoped entity, `WorkspaceSignInBinding`, in `Features/IA
 | `TenantId` | Owning workspace; normal tenant query filter |
 | `Provider` | `EntraId` or `Google` |
 | `DirectoryKey` | Lower-case `tid` GUID string, or lower-case `hd` domain |
-| `DirectoryLabel` | Display text taken from the binding token. Microsoft: the binding user's UPN domain. Google: the `hd` value |
+| `DirectoryLabel` | Display text from the binding token. Microsoft: the signing-in user's UPN domain. Google: the `hd` value |
+| `AccountCreation` | `InviteOnly` (default) or `AutoJoin`. The column exists from day one; `AutoJoin` ships later |
+| `AutoJoinRoleId` | Role given to auto-joined accounts. Null unless `AutoJoin` |
 | `BoundByUserId`, `BoundAt` | Stable actor id and captured UTC instant |
-| `IsDeleted`, `DeletedAt`, `DeletedBy` | Soft delete for removal (audit actor conventions) |
+| `IsDeleted`, `DeletedAt`, `DeletedBy` | Soft delete for removal and release |
 | Concurrency token | Provider-specific, as for other IAM entities |
 
-- **Index:** a unique filtered index on (`TenantId`, `Provider`, `DirectoryKey`) where not deleted. Explicit EF configuration.
-- **Migrations:** one per provider (`IamSqlServerDBContext`, `IamPostgreSqlDBContext`), with explicit output directories.
-- **Permissions:** two new keys, `sign_in.view` and `sign_in.manage`, added to the permission catalogue and to the `iam-administrator` template, through ControlPlane migrations for both providers. They are ordinary tenant permissions, not reserved platform permissions.
+A unique filtered index on (`Provider`, `DirectoryKey`) where not deleted enforces rule 2. The application doesn't read other workspaces to check it. It catches the unique violation and answers "This directory is already connected to another workspace. Contact support.", without saying which workspace. Isolated deployment stamps have their own database, so uniqueness holds per database (an isolated stamp has one workspace anyway).
+
+**`SignInBindingRequest`** (Gate 1), one per binding attempt:
+
+| Field | Notes |
+| --- | --- |
+| `Id`, `TenantId`, `Provider` | As above |
+| `TicketHash` | SHA-256 of a random ticket. The ticket itself is shown once and never stored |
+| `RequestedByUserId`, `RequestedAt` | The workspace administrator who asked |
+| `ExpiresAt` | 7 days, so the link can be forwarded to the customer's IT administrator |
+| `ConsumedAt`, `RevokedAt`, `RevokedBy` | One use; revocable from the Sign-in page |
+
+This follows the existing rules for client submission links: hashed at rest, expiring, revocable, and kept out of logs.
+
+**Permissions:**
+- Tenant permissions `sign_in.view` and `sign_in.manage`, added to the permission catalogue and the `iam-administrator` template through ControlPlane migrations on both providers.
+- Reserved platform permission `control_plane.release_sign_in_binding`, used to settle disputes (see Flows). Like the other reserved platform permissions, it needs explicit platform-staff identity and MFA.
 
 ## Flows
 
-**Bind a directory or domain** (Admin Center → Sign-in):
+**Bind a Microsoft directory** (Admin Center → Sign-in):
 
-1. The admin holds `sign_in.manage` and is in a current session verified with MFA (the existing `PlatformAccess.HasMfa` check). The session must not be a support or Demo proxy; those can't bind.
-2. They choose "Connect Microsoft directory" or "Connect Google domain". As with Connect, the API issues a one-use ticket (`SsoCodeStore`) and starts the provider challenge with `st_binding` state.
-3. On the callback, the validated token supplies `tid` or `hd`. Google also requires `email_verified=true`. The binding is created if it isn't active already, and the change is audited (`SecurityLogDefinitions.LogSecurityEvent`, event `SignInBindingAdded`).
-4. For Microsoft, the page also shows the **admin consent link** for the customer's directory administrator. It's needed when the customer's organization blocks user consent. The consent response is not used as proof of the directory: its `tenant` parameter isn't signed.
+1. A workspace administrator holds `sign_in.manage` and is in a current session verified with MFA (the existing `PlatformAccess.HasMfa` check). The session must not be a support or Demo proxy. They choose "Connect Microsoft directory". The API creates a `SignInBindingRequest` and shows its link once, with a **Copy link** button: `{PublicApiOrigin}/api/v1/iam/auth/sso/bind/{ticket}`.
+2. The administrator opens the link if they are also their company's Entra administrator. Otherwise they send it to their IT administrator, who doesn't need an account in this application.
+3. The link page checks the ticket and redirects to Microsoft's admin consent for this app (`/organizations/v2.0/adminconsent`). The ticket travels in data-protected `state`, never in plain form.
+4. On the consent callback, if `admin_consent=True`, the API keeps the reported `tenant` only as an expectation. Then it starts a normal OIDC sign-in with `st_binding` state.
+5. On the sign-in callback, the **signed** token's `tid` must equal the expected tenant. Only then is the binding created, the request consumed, and the event audited (`SignInBindingAdded`). If the directory is already bound elsewhere, the request ends with the rule 2 message.
 
-**Remove a binding:** this requires `sign_in.manage` and a confirmation dialog (Delete styling). It soft-deletes the binding and is audited (`SignInBindingRemoved`). Existing account links remain, but they can't sign in until a matching binding exists again.
+**Bind a Google domain:** steps 1–2 as above. Then the link starts a Google sign-in directly, because Google has no admin-consent step for basic sign-in. The signed token must have `hd` and `email_verified=true`.
 
-**Sign-in and Connect:** the callback checks rule 1 before `ProcessSsoLogin` or `ConnectAsync` runs. A refusal shows the existing generic "identity" error, with no detail about which directories are bound.
+That means any verified user of a Google Workspace domain can claim it. That's weaker than Microsoft, and it's why platform staff can release a binding.
 
-**Invitation acceptance:** rule 6. If the workspace has no binding yet, the accepting administrator is offered "Connect this Microsoft directory / Google domain" right after setup. It's an explicit step and never automatic.
+**Remove a binding:** requires `sign_in.manage` and a confirmation dialog (Delete styling). It soft-deletes the binding and is audited (`SignInBindingRemoved`). Existing account links remain, but they can't sign in until a matching binding exists again.
+
+**Release a binding (platform staff):** for disputes, such as a domain claimed by the wrong workspace. It requires `control_plane.release_sign_in_binding`, MFA, a written reason, an explicit tenant predicate on the write, and an audit record (`SignInBindingReleased`) with the vendor actor. The owning workspace's administrators see that the binding was released.
+
+**Sign-in and Connect:** the callback checks rules 1, 3, 4 and 7 before account resolution. Authentication (is this token from a directory bound to this workspace?) and account resolution (which account is this?) are separate steps. A refusal shows the existing generic "identity" error, with no detail about which directories are bound.
+
+**Invitation acceptance:** rule 8. If the workspace has no binding yet, the accepting administrator is offered "Connect your Microsoft directory / Google domain" after setup. That is an explicit step, never automatic.
 
 **Provider list:** `GET /iam/auth/sso/providers` takes the workspace and returns only providers with an active binding there. This reveals that a workspace uses Microsoft or Google, which the sign-in page shows anyway, but never which directory.
+
+## Just-in-time accounts (designed now, delivered later)
+
+The schema and the callback are built so this can be added without reworking them. The default, and the only behaviour until it's delivered, is `InviteOnly`: a person must already have an account in the workspace, through an invitation or Connect.
+
+When a binding's `AccountCreation` is `AutoJoin`, a person from that directory or domain who has no account yet gets one on first sign-in:
+
+- **Through the normal admission path.** The account is created through `TenantUserStore` admission, with the per-workspace lock, `MaxUsers` human-seat accounting and the Human account kind. Nothing creates users directly. If the workspace is out of seats, the sign-in is refused with a clear message.
+- **Only with a proven email.** Rule 8 applies: `xms_edov=true` for Microsoft, `email_verified=true` for Google.
+- **With a low-privilege role.** The account gets `AutoJoinRoleId`. Choosing that role follows the existing delegation rules: it can't include administrator or reserved platform permissions, and it's checked against the configuring administrator's own grants.
+- **Linked and audited.** The new account is linked by rule 9's key, and the event is audited (`AccountAutoJoined`).
+
+Customers who want tighter control can also turn on Entra's *User assignment required* for this app, so only people they assign can sign in at all.
 
 ## Configuration
 
@@ -74,64 +124,76 @@ A new IAM-owned, tenant-scoped entity, `WorkspaceSignInBinding`, in `Features/IA
 - **Entra app registration:**
   - Supported account types: *Accounts in any organizational directory (multitenant)*.
   - ID token optional claim: `xms_edov`.
-  - A web redirect URI per public API origin, including each deployment stamp.
+  - Web redirect URIs for the sign-in callback and the admin-consent callback, per public API origin, including each deployment stamp.
   - Publisher verification, which needs a Microsoft partner (MPN) ID. Without it, many organizations can't consent to the app.
 - **Google:** the OAuth consent screen user type is *External*, with scopes `openid email profile`. These are non-sensitive scopes, so expect brand verification only.
-- **Isolated deployment stamps** may share the app registration (register each stamp's redirect URI) or use their own.
+- **Isolated deployment stamps** may share the app registration (register each stamp's redirect URIs) or use their own.
 
-## Existing Microsoft links (v1 to v2)
+## Existing Microsoft links
 
-Moving from the v1 to the v2 endpoint changes the issuer from `https://sts.windows.net/{tid}/` to `https://login.microsoftonline.com/{tid}/v2.0`. Every existing Microsoft login key therefore stops matching.
+Moving to the v2 endpoint changes the issuer, and rule 9 changes the Microsoft key. Every existing Microsoft login key therefore stops matching.
 
-Decided (2026-12-03): there are no Microsoft account links in any environment that need to keep working, so no migration code is written. After the switch, anyone with an old Microsoft link reconnects once from Account security with their password. Old links stay in `AspNetUserLogins` but can never match again; deleting them is optional cleanup, not part of this work. A clone that has gained real Microsoft links before adopting this change must plan its own upgrade.
+Decided (2026-12-03): there are no Microsoft account links in any environment that need to keep working, so no migration code is written. After the switch, anyone with an old Microsoft link reconnects once from Account security with their password. Old links stay in `AspNetUserLogins` but can never match again. Deleting them is optional cleanup, not part of this work. A clone that has gained real Microsoft links before adopting this change must plan its own upgrade.
 
 ## Code changes
 
 - **`ConfigureExternalProvider`:**
   - Microsoft authority `organizations/v2.0`.
-  - Issuer validator for rule 2.
-  - Add claim `st_directory` (`tid` or `hd`) in `OnTokenValidated`.
-  - Google: reject `hd`-less tokens when a binding is required. This is checked in the callback, not the handler, because the workspace is only known there.
+  - Issuer validator for rule 3.
+  - Add claims `st_directory` (`tid` or `hd`) and `st_external_key` (rule 9) in `OnTokenValidated`.
 - **`ExternalSignInController`:**
-  - Binding check (rules 1 and 5).
-  - Invitation email rule (rule 6).
-  - `st_binding` flow.
+  - Directory check (rules 1, 4 and 7), kept separate from account resolution.
+  - Invitation email rule (rule 8).
+  - Binding endpoints: the ticket link, the admin-consent callback and the `st_binding` sign-in.
   - Workspace-aware provider list.
 - **New IAM feature `ExternalSignIn`:**
-  - Entity, EF configuration and Unit of Work repository.
-  - Commands `AddSignInBinding` and `RemoveSignInBinding`, each with a validator. They implement `ICacheInvalidatorRequest` if the bindings or the provider list are served through a cached query; otherwise they implement `INoCacheInvalidation`. The architecture test requires one or the other.
+  - Entities, EF configuration and a Unit of Work repository.
+  - Commands, each with a validator: `RequestSignInBinding`, `CompleteSignInBinding`, `RevokeSignInBindingRequest`, `RemoveSignInBinding` and, for platform staff, `ReleaseSignInBinding`. They implement `ICacheInvalidatorRequest` if the bindings or the provider list are served through a cached query; otherwise `INoCacheInvalidation`. The architecture test requires one or the other.
   - Query `GetSignInBindings`.
-  - Controller endpoints guarded by `[Authorize]` plus `RequirePermission`.
-- **Blazor:** Admin Center → Sign-in page in the IAM feature, with a typed client. It follows the Access Catalog composition, `TableRowActions` and the Delete-styled Remove confirmation. It shows "not configured on this deployment" when the platform has no Microsoft or Google client.
+  - Controller endpoints guarded by `[Authorize]` plus `RequirePermission`, except the anonymous ticket link, which is rate limited.
+- **Blazor:**
+  - An Admin Center → Sign-in page in the IAM feature, with a typed client. It lists bindings and pending requests, and has Connect actions with **Copy link**, plus Remove and Revoke with Delete-styled confirmations. It follows the Access Catalog composition and `TableRowActions`. It shows "not configured on this deployment" when the platform has no Microsoft or Google client.
+  - A platform-staff Release action on the Control Panel workspace view.
 
 ## Tests
 
 Unit tests:
 - The issuer validator accepts only `login.microsoftonline.com/{tid}/v2.0` with a GUID `tid` that matches the token.
-- The binding check: bound, unbound, other directory, and several bindings.
-- The rule 6 email matrix (`xms_edov` and `email_verified` present, absent or false).
-- Binding commands refuse support and Demo sessions and missing permissions.
+- The directory check: bound, unbound, another directory, several bindings, and a Google token without `hd`.
+- The rule 8 email matrix: `xms_edov` and `email_verified` present, absent or false.
+- Rule 9 keys: built from `tid` + `oid` and from `issuer` + `sub`; malformed or missing values are refused.
+- Binding: an unsigned `tenant` alone never creates a binding; a signed `tid` that differs from the consented tenant is refused; tickets are one-use, expiring and revocable.
+- Binding commands refuse support and Demo sessions and missing permissions. Release requires the reserved permission and MFA.
 
-Integration tests (both providers):
-- The migrations, unique filtered index, soft delete and tenant isolation of bindings.
+Integration tests (both database providers):
+- The migrations, the cross-workspace unique filtered index and its message, soft delete, and tenant isolation.
 - Sign-in refused for an unbound directory and allowed for a bound one, using synthetic validated principals at the callback layer.
 - The provider list only shows bound providers.
+- Ticket lifecycle: create, consume once, expire and revoke.
 
 Manual test before enabling in production:
 - Two real Entra directories and one Google Workspace.
-- Admin consent from a second directory.
-- `xms_edov` presence.
+- Admin consent from a second directory, both by a non-admin (refused by Microsoft) and through a forwarded link.
+- `xms_edov` and `oid` present in real tokens.
+- A Google user from a secondary domain of a Workspace.
 
 ## Delivery
 
-1. **Invitation email proof.** Apply rule 6 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent.
-2. **Bindings, off by default.** The entity, migrations, permissions, admin API and UI, and the bind flow. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused.
-3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
-4. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
+1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent.
+2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused.
+3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
+4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above.
+5. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
 
-## Open questions
+## Decisions
 
-1. ~~Are there real Microsoft account links in any environment that must survive the v1 to v2 change?~~ Decided 2026-12-03: none. No upgrade code; affected users reconnect once (see "Existing Microsoft links").
-2. Should binding a Microsoft directory require the binding user to hold a directory administrator role (`wids` claim)? Proposed answer: no. Membership of the directory, plus the workspace permission and MFA, is enough. Customer IT controls consent separately.
-3. Should a workspace ever allow just-in-time accounts for people from a bound directory? Proposed answer: not now. Accounts still come from invitation and admission.
-4. Does the platform workspace bind the vendor's own directory through the same flow? Proposed answer: yes. Platform staff use password and MFA first, then bind.
+| Date | Question | Decision |
+| --- | --- | --- |
+| 2026-12-03 | Must existing Microsoft account links survive the switch? | No; none exist. No upgrade code; affected users reconnect once. |
+| 2026-12-03 | Must the binding user hold a directory administrator role (`wids`)? | Don't check `wids`. Microsoft's admin consent enforces directory authority (rule 6); this application's permissions control who may change workspace settings. Bind only from a signed token after consent (rule 5). |
+| 2026-12-03 | Can one directory serve several workspaces? | No. One active binding per directory or domain (rule 2), with platform-staff release for disputes. |
+| 2026-12-03 | Just-in-time accounts? | Designed now, delivered after invite-only. Per binding, off by default, through the normal admission path with a low-privilege role. |
+| 2026-12-03 | How are external identities keyed? | Microsoft by `tid` + `oid`, Google by issuer + `sub` (rule 9). Never by email. |
+| 2026-12-03 | Does the platform workspace bind the vendor's directory the same way? | Yes. Platform staff sign in with password and MFA, then bind through the same flow. |
+
+To confirm during implementation: the exact parameters Microsoft's v2 admin-consent endpoint needs for a sign-in-only app (its `scope` value), and that `oid` is present in v2 ID tokens with the `profile` scope.
