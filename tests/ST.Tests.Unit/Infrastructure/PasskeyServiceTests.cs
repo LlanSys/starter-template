@@ -16,8 +16,8 @@ public sealed class PasskeyServiceTests
 {
     private static PasskeyService CreateService() => new(new Fido2(new Fido2Configuration
     {
-        ServerDomain = "localhost",
-        ServerName = "Test",
+        RPID = "localhost",
+        RPName = "Test",
         Origins = new HashSet<string> { "https://localhost" }
     }), Substitute.For<IIamUnitOfWork>(), Substitute.For<ICurrentTenantProvider>(),
         Options.Create(new PasskeySettings { ServerDomain = "localhost" }), TimeProvider.System);

@@ -427,7 +427,7 @@ Details and limits: [local closure record](docs/development/enterprise-gap-closu
 
 - [x] Prepare a proposed six-operator platform roster, three identities per tenant, two fictional customer document sets and an editable 40-check manual workbook. All business results remain NOT RUN.
 - [x] Render/review 12 synthetic PDFs and verify local scanner outcomes (11 Clean; one deliberately encrypted Blocked).
-- [ ] Implement protected, audited platform-staff membership/access-profile administration. Ordinary IAM delegation correctly refuses reserved platform grants; a role label cannot replace explicit staff identity.
+- [x] Implement protected, audited platform-staff membership/access-profile administration. Ordinary IAM delegation correctly refuses reserved platform grants; a role label cannot replace explicit staff identity. Delivered in #5 (`PlatformStaffController`, IAM migrations `AddPlatformStaffAdministration` and `ScopePlatformStaffAudit`); see [platform-staff-administration.md](docs/development/platform-staff-administration.md).
 - [ ] Create the proposed operators through the product, then perform two real pooled onboarding runs and subsequent tenant/isolation/support/revocation checks.
 
 Guide: [owner operator checklist](docs/development/operator-acceptance-two-tenants.md). Preparing fixtures did not create live accounts, roles, grants or tenants. Application code and live configuration were unchanged.
