@@ -83,9 +83,7 @@ A new IAM-owned, tenant-scoped entity, `WorkspaceSignInBinding`, in `Features/IA
 
 Moving from the v1 to the v2 endpoint changes the issuer from `https://sts.windows.net/{tid}/` to `https://login.microsoftonline.com/{tid}/v2.0`. Every existing Microsoft login key therefore stops matching.
 
-Plan: on a Microsoft callback where the v2 key finds no account, compute the legacy key from `https://sts.windows.net/{tid}/` and the same `sub`. If that finds an account in the resolved workspace, and the directory is bound there, replace the legacy login with the v2 one in one transaction and audit it (`ExternalLoginUpgraded`).
-
-Whether `sub` is identical between v1 and v2 tokens for the same app and user must be confirmed with a real directory before this ships. If it differs, affected users reconnect once from Account security with their password. See the open questions below.
+Decided (2026-12-03): there are no Microsoft account links in any environment that need to keep working, so no migration code is written. After the switch, anyone with an old Microsoft link reconnects once from Account security with their password. Old links stay in `AspNetUserLogins` but can never match again; deleting them is optional cleanup, not part of this work. A clone that has gained real Microsoft links before adopting this change must plan its own upgrade.
 
 ## Code changes
 
@@ -117,25 +115,23 @@ Unit tests:
 Integration tests (both providers):
 - The migrations, unique filtered index, soft delete and tenant isolation of bindings.
 - Sign-in refused for an unbound directory and allowed for a bound one, using synthetic validated principals at the callback layer.
-- Legacy key upgrade.
 - The provider list only shows bound providers.
 
 Manual test before enabling in production:
 - Two real Entra directories and one Google Workspace.
 - Admin consent from a second directory.
 - `xms_edov` presence.
-- The v1/v2 `sub` comparison.
 
 ## Delivery
 
 1. **Invitation email proof.** Apply rule 6 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent.
 2. **Bindings, off by default.** The entity, migrations, permissions, admin API and UI, and the bind flow. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused.
-3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the legacy key upgrade, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
+3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. Update `AGENTS.md` and the docs listed at the top.
 4. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
 
 ## Open questions
 
-1. Are there real Microsoft account links in any environment that must survive the v1 to v2 change? If not, the legacy key upgrade can be dropped and affected users simply reconnect.
+1. ~~Are there real Microsoft account links in any environment that must survive the v1 to v2 change?~~ Decided 2026-12-03: none. No upgrade code; affected users reconnect once (see "Existing Microsoft links").
 2. Should binding a Microsoft directory require the binding user to hold a directory administrator role (`wids` claim)? Proposed answer: no. Membership of the directory, plus the workspace permission and MFA, is enough. Customer IT controls consent separately.
 3. Should a workspace ever allow just-in-time accounts for people from a bound directory? Proposed answer: not now. Accounts still come from invitation and admission.
 4. Does the platform workspace bind the vendor's own directory through the same flow? Proposed answer: yes. Platform staff use password and MFA first, then bind.
