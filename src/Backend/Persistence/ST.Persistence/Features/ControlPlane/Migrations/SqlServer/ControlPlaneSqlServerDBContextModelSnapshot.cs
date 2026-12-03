@@ -17,7 +17,7 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1155,6 +1155,46 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.SqlServer
                         },
                         new
                         {
+                            Id = new Guid("0194f700-0000-7000-8000-0000000000a1"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "sign_in.view",
+                            Kind = 1,
+                            ModuleKey = "iam",
+                            Path = "",
+                            PermissionKeys = "[]",
+                            Placement = "Sidebar",
+                            RoleNames = "[]",
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "View the Microsoft directories and Google domains bound for sign-in.",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("0194f700-0000-7000-8000-0000000000a2"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "sign_in.manage",
+                            Kind = 1,
+                            ModuleKey = "iam",
+                            Path = "",
+                            PermissionKeys = "[]",
+                            Placement = "Sidebar",
+                            RoleNames = "[]",
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Connect and remove Microsoft directories and Google domains for sign-in.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("0194f700-0000-7000-8000-000000000096"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -1306,7 +1346,7 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.SqlServer
                             Kind = 2,
                             ModuleKey = "iam",
                             Path = "",
-                            PermissionKeys = "[\"users.view\",\"users.create\",\"users.edit\",\"users.deactivate\",\"users.manage_roles\",\"users.manage_permissions\",\"roles.view\",\"roles.create\",\"roles.edit\",\"roles.delete\",\"roles.manage_permissions\",\"menus.view\",\"menus.create\",\"menus.edit\",\"menus.delete\",\"tasks.assign\",\"tenant-settings.view\",\"tenant-settings.create\",\"tenant-settings.update\",\"tenant-settings.delete\",\"support.approve\"]",
+                            PermissionKeys = "[\"users.view\",\"users.create\",\"users.edit\",\"users.deactivate\",\"users.manage_roles\",\"users.manage_permissions\",\"roles.view\",\"roles.create\",\"roles.edit\",\"roles.delete\",\"roles.manage_permissions\",\"menus.view\",\"menus.create\",\"menus.edit\",\"menus.delete\",\"tasks.assign\",\"sign_in.view\",\"sign_in.manage\",\"tenant-settings.view\",\"tenant-settings.create\",\"tenant-settings.update\",\"tenant-settings.delete\",\"support.approve\"]",
                             Placement = "Sidebar",
                             RoleNames = "[]",
                             RowVersion = new byte[0],

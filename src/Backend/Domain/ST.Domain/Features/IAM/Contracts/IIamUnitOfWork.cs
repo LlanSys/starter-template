@@ -1,4 +1,5 @@
 using ST.Domain.Features.IAM.PlatformStaff.Entities;
+using ST.Domain.Features.IAM.ExternalSignIn.Entities;
 using ST.Domain.Shared.Contracts;
 using ST.Domain.Features.IAM.Menus.Contracts.Repositories;
 using ST.Domain.Features.IAM.Permissions.Contracts.Repositories;
@@ -31,4 +32,6 @@ public interface IIamUnitOfWork : ITransactionalUnitOfWork
     IRepository<MenuRoute> MenuRouteRepository { get; }
     IPasskeyChallengeRepository PasskeyChallengeRepository { get; }
     IRepository<Fido2Credential> Fido2CredentialRepository { get; }
+    IRepository<WorkspaceSignInBinding> SignInBindingRepository { get; }
+    IRepository<SignInBindingRequest> SignInBindingRequestRepository { get; }
 }
