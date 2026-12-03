@@ -30,6 +30,7 @@ namespace ST.Tests.Integration.ApiTests;
 public sealed class SignInBindingTests(StarterTemplateWebApplicationFactory factory)
 {
     private const string Bindings = "/api/v1/iam/sign-in/bindings";
+    private const string ClientOrigin = "https://app.example.test";
 
     [Fact]
     public async Task BindingLinksAreSingleUseAndBindOnlyTheSignedDirectory()
@@ -165,16 +166,17 @@ public sealed class SignInBindingTests(StarterTemplateWebApplicationFactory fact
     {
         var workspace = Guid.CreateVersion7();
         await factory.RegisterTenantAsync(workspace);
-        using var anonymous = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await using var host = HostWithLinks();
+        using var anonymous = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         using var unknownWorkspace = await anonymous.GetAsync(
             $"/api/v1/iam/auth/sso/bind?workspace={Guid.CreateVersion7()}&ticket={new string('A', 43)}");
         Assert.Equal(HttpStatusCode.BadRequest, unknownWorkspace.StatusCode);
 
+        // The outcome goes to the result page on the configured client origin, never revealing directory details.
         using var badTicket = await anonymous.GetAsync($"/api/v1/iam/auth/sso/bind?workspace={workspace}&ticket={new string('A', 43)}");
-        Assert.True(badTicket.StatusCode is HttpStatusCode.OK or HttpStatusCode.Redirect);
-        Assert.DoesNotContain("connected", (badTicket.Headers.Location?.ToString() ?? string.Empty) + await badTicket.Content.ReadAsStringAsync(),
-            StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.Redirect, badTicket.StatusCode);
+        Assert.Equal($"{ClientOrigin}/iam/sign-in-binding?result=invalid", badTicket.Headers.Location!.ToString());
 
         using var tampered = await anonymous.GetAsync(
             $"/api/v1/iam/auth/sso/bind/consent?state=forged&admin_consent=True&tenant={Guid.CreateVersion7()}");
@@ -186,7 +188,8 @@ public sealed class SignInBindingTests(StarterTemplateWebApplicationFactory fact
         return factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ExternalSignIn:PublicApiOrigin"] = "https://api.example.test"
+                ["ExternalSignIn:PublicApiOrigin"] = "https://api.example.test",
+                ["ExternalSignIn:ClientOrigins:0"] = ClientOrigin
             })));
     }
 
