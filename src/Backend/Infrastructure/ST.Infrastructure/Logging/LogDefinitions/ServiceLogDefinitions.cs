@@ -254,8 +254,12 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 3492, Level = LogLevel.Warning, Message = "Profile picture storage is unavailable while reading the image for user {UserId}")]
     public static partial void LogProfilePictureReadUnavailable(ILogger logger, string userId, Exception ex);
 
-    [LoggerMessage(EventId = 3481, Level = LogLevel.Warning, Message = "Session validation concurrency conflict occurred for session {SessionId}. Checking database status.")]
-    public static partial void LogSessionConcurrencyConflict(ILogger logger, string sessionId, Exception ex);
+    /// <summary>
+    /// Two requests on the same session updated its last access at once. This is expected and fully handled: the
+    /// session is re-read and re-validated, so it is logged at Debug without the exception.
+    /// </summary>
+    [LoggerMessage(EventId = 3481, Level = LogLevel.Debug, Message = "Concurrent requests updated session {SessionId}; its state was re-checked.")]
+    public static partial void LogSessionConcurrencyConflict(ILogger logger, string sessionId);
 
     [LoggerMessage(EventId = 3482, Level = LogLevel.Warning, Message = "Payment webhook verification failed for provider {Provider}: {Reason}")]
     public static partial void LogPaymentWebhookVerificationFailed(ILogger logger, string provider, string reason);
