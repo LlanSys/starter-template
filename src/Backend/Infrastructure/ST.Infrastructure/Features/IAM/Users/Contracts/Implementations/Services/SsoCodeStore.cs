@@ -8,9 +8,22 @@ using ST.Persistence.Features.IAM.DataContext;
 
 namespace ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 
+/// <summary>
+/// Single-use, hashed codes tied to an account and its security stamp. Sign-in exchange codes are redeemed by the
+/// browser straight after the callback. Connection tickets cover a whole provider sign-in (account choice, password,
+/// MFA), so they last longer.
+/// </summary>
 internal sealed class SsoCodeStore(
     IamDBContext iam, IIamUnitOfWork unitOfWork, ICurrentTenantProvider scope, UserManager<AppUser> users, TimeProvider timeProvider)
 {
+    internal static readonly TimeSpan ExchangeCodeLifetime = TimeSpan.FromMinutes(2);
+    internal static readonly TimeSpan ConnectionTicketLifetime = TimeSpan.FromMinutes(10);
+
+    internal static TimeSpan LifetimeFor(string? connectionProvider)
+    {
+        return connectionProvider is null ? ExchangeCodeLifetime : ConnectionTicketLifetime;
+    }
+
     public async Task<string> IssueAsync(AppUser user, string? connectionProvider, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
@@ -30,7 +43,7 @@ internal sealed class SsoCodeStore(
             TenantId = user.TenantId,
             UserId = user.Id,
             SecurityStampHash = SingleUseCredential.Hash(user.SecurityStamp ?? string.Empty),
-            ExpiresAt = now.AddMinutes(2),
+            ExpiresAt = now.Add(LifetimeFor(connectionProvider)),
             ConnectionProvider = connectionProvider
         });
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
