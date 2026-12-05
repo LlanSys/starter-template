@@ -1,6 +1,6 @@
 # Multi-tenant Microsoft and Google sign-in
 
-Status: **accepted**; delivery steps 1–3 are implemented (multi-tenant Microsoft sign-in, directory bindings, enforcement on by default). Steps 4 (just-in-time accounts) and 5 (product ports) are not yet. When it is, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
+Status: **accepted**; delivery steps 1–4 are implemented (multi-tenant Microsoft sign-in, directory bindings, enforcement on by default, just-in-time accounts per binding). Step 5 (product ports) is not yet. When behaviour changes, update `AGENTS.md` (IAM and Security), [secure-workspace-onboarding.md](secure-workspace-onboarding.md) and the [environment checklist](../development/environment-configuration-checklist.md).
 
 ## Decision
 
@@ -10,7 +10,7 @@ Each workspace is bound to the Microsoft directories (`tid`) and Google Workspac
 
 In short: **bind the directory through the identity provider, authorize the workspace in this application, and control account creation by workspace policy.**
 
-Not in scope: an app registration per customer, SAML, SCIM provisioning, and personal Microsoft accounts. Just-in-time accounts are designed now but delivered later (see that section). Until then, invitation, seat limits and account admission stay exactly as they are.
+Not in scope: an app registration per customer, SAML, SCIM provisioning, and personal Microsoft accounts. Just-in-time accounts are off by default and turned on per binding (see that section); invitation, seat limits and account admission are unchanged.
 
 ## How it worked before this change
 
@@ -106,16 +106,20 @@ That means any verified user of a Google Workspace domain can claim it. That's w
 
 **Provider list:** `GET /iam/auth/sso/providers` takes the workspace and returns only providers with an active binding there. This reveals that a workspace uses Microsoft or Google, which the sign-in page shows anyway, but never which directory.
 
-## Just-in-time accounts (designed now, delivered later)
+## Just-in-time accounts
 
-The schema and the callback are built so this can be added without reworking them. The default, and the only behaviour until it's delivered, is `InviteOnly`: a person must already have an account in the workspace, through an invitation or Connect.
+The default is `InviteOnly`: a person must already have an account in the workspace, through an invitation or Connect. An administrator with `sign_in.manage` and an MFA session turns on `AutoJoin` per binding under Admin Center → Sign-In Directories (*New People*), choosing the role (`PUT /iam/sign-in/bindings/{id}/account-creation`; eligible roles from `GET /iam/sign-in/bindings/auto-join-roles`). The change is audited (`SignInAccountCreationChanged`).
 
 When a binding's `AccountCreation` is `AutoJoin`, a person from that directory or domain who has no account yet gets one on first sign-in:
 
-- **Through the normal admission path.** The account is created through `TenantUserStore` admission, with the per-workspace lock, `MaxUsers` human-seat accounting and the Human account kind. Nothing creates users directly. If the workspace is out of seats, the sign-in is refused with a clear message.
-- **Only with a proven email.** Rule 8 applies: `xms_edov=true` for Microsoft, `email_verified=true` for Google.
-- **With a low-privilege role.** The account gets `AutoJoinRoleId`. Choosing that role follows the existing delegation rules: it can't include administrator or reserved platform permissions, and it's checked against the configuring administrator's own grants.
-- **Linked and audited.** The new account is linked by rule 9's key, and the event is audited (`AccountAutoJoined`).
+- **Through the normal admission path.** The account is created through `TenantUserStore` admission, with the per-workspace lock, `MaxUsers` human-seat accounting and the Human account kind, in one transaction with its role, provider link and profile. Nothing creates users directly. If the workspace is out of seats, the sign-in is refused with a clear message.
+- **Only with a proven email.** Rule 8 applies: `xms_edov=true` for Microsoft, `email_verified=true` for Google. The email becomes the user name.
+- **Never by matching an email.** If an account with that email already exists (including a deleted one), nothing is linked: the person signs in their usual way and connects the provider from account security.
+- **With a low-privilege role.** The account gets `AutoJoinRoleId`. The role can't be System Administrator, Tenant Administrator or the `iam-administrator` template, and can't carry an administrative permission: anything under `users.`, `roles.`, `sign_in.`, `tenant-settings.` or `control_plane.`, or ending in `.admin` (`AutoJoinRoleRules`). When it's chosen, it's also checked with the existing delegation rules (`users.manage_roles`, and the administrator must hold every permission in it). At sign-in the role is checked again; one that was deleted or gained an administrative permission stops creating accounts.
+- **Linked and audited.** The new account is linked by rule 9's key, and the event is audited (`AccountAutoJoined`; refusals as `AccountAutoJoinRefused`).
+- **Names** come from `given_name` and `family_name` (Google), otherwise from `name` (Microsoft, unless its optional name claims are configured), otherwise the email's local part. People can correct them afterwards.
+
+The callback sends back only fixed error words (`ExternalSignInErrors`): `seats`, `email` and `account` explain an auto-join refusal; everything else is `identity`.
 
 Customers who want tighter control can also turn on Entra's *User assignment required* for this app, so only people they assign can sign in at all.
 
@@ -183,7 +187,7 @@ Manual test before enabling in production:
 1. **Invitation email proof.** Apply rule 8 now, on the current single-tenant setup, and remove `AutoLinkByVerifiedEmail`. Small and independent. **Done.**
 2. **Bindings, off by default.** The entities, migrations, permissions, admin API and UI, the two-gate binding flow and platform release. Enforcement sits behind `ExternalSignIn:RequireDirectoryBinding` (default `false`), so workspaces can bind before anything is refused. Delivered in two parts: **2a** (backend, **done**) and **2b** (**done**: the Admin Center → Sign-In Directories page at `/admin/sign-in`, the `/iam/sign-in-binding` result page, and a Control Panel → Tenants → *Sign-in directories* dialog for platform release). Until step 3, Microsoft sign-in is still locked to the deployment's own directory, so only that directory can be bound.
 3. **Switch to multi-tenant.** The `organizations/v2.0` authority, the issuer validator, the rule 9 keys, then `RequireDirectoryBinding=true` and removal of `EntraId:TenantId`. **Done.** `ExternalSignIn:RequireDirectoryBinding` now defaults to `true`; an environment can set it to `false` only while its workspaces bind their directories (locally: `APP_REQUIRE_SIGN_IN_DIRECTORY_BINDING`). Update `AGENTS.md` and the docs listed at the top.
-4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above.
+4. **Just-in-time accounts.** Enable `AutoJoin` on bindings through the admission path described above. **Done.**
 5. **Port to products** (LlanEd, LlanSacco, LlanPharm) with their usual port PRs. Each product needs its own app registration and Google client.
 
 ## Decisions
@@ -194,6 +198,7 @@ Manual test before enabling in production:
 | 2026-12-03 | Must the binding user hold a directory administrator role (`wids`)? | Don't check `wids`. Request admin consent, but bind only from a signed token after it (rule 5); this application's permissions control who may change workspace settings (rule 6). Corrected 2026-12-03: the consent reply is unsigned, so a member of a directory that allows user consent can bind it too; rule 2 and platform release limit that. |
 | 2026-12-03 | Can one directory serve several workspaces? | No. One active binding per directory or domain (rule 2), with platform-staff release for disputes. |
 | 2026-12-03 | Just-in-time accounts? | Designed now, delivered after invite-only. Per binding, off by default, through the normal admission path with a low-privilege role. |
+| 2026-12-05 | Which roles count as low-privilege for auto-join? | No protected or administrator-template role, and no permission under `users.`, `roles.`, `sign_in.`, `tenant-settings.`, `control_plane.` or ending in `.admin`. Rechecked at every auto-join. |
 | 2026-12-03 | How are external identities keyed? | Microsoft by `tid` + `oid`, Google by issuer + `sub` (rule 9). Never by email. |
 | 2026-12-03 | Does the platform workspace bind the vendor's directory the same way? | Yes. Platform staff sign in with password and MFA, then bind through the same flow. The migration grants `sign_in.view` and `sign_in.manage` only to provisioning-owned Tenant Administrator roles. Platform-workspace administrators (for example System Administrator) receive them through the existing audited permission grant when needed (decided 2026-12-03). Development seeding grants them automatically. |
 

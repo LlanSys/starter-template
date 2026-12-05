@@ -1,4 +1,5 @@
 using ST.Domain.Features.IAM.Contracts;
+using ST.Domain.Features.IAM.ExternalSignIn.Enums;
 using ST.SharedKernel.Features.IAM.ExternalSignIn.Dtos;
 
 namespace ST.Infrastructure.Features.IAM.ExternalSignIn.QueryHandlers;
@@ -11,8 +12,19 @@ internal static class SignInBindingListing
     {
         var bindings = await unitOfWork.SignInBindingRepository.ListAsync(query => query
             .OrderBy(binding => binding.BoundAt)
-            .Select(binding => new SignInBindingResponse(binding.Id, binding.Provider, binding.DirectoryLabel, binding.BoundAt)),
+            .Select(binding => new SignInBindingResponse(binding.Id, binding.Provider, binding.DirectoryLabel, binding.BoundAt,
+                binding.AccountCreation == SignInAccountCreation.AutoJoin, binding.AutoJoinRoleId, null)),
             cancellationToken).ConfigureAwait(false);
+
+        var roleIds = bindings.Where(binding => binding.AutoJoinRoleId is not null).Select(binding => binding.AutoJoinRoleId!)
+            .Distinct().ToArray();
+        var roles = roleIds.Length == 0 ? [] : await unitOfWork.RoleRepository.ListAsync(query => query
+            .Where(role => roleIds.Contains(role.Id)).Select(role => new { role.Id, role.Name }), cancellationToken).ConfigureAwait(false);
+        var roleNames = roles.ToDictionary(role => role.Id, role => role.Name);
+        bindings = bindings.Select(binding => binding with
+        {
+            AutoJoinRoleName = binding.AutoJoinRoleId is null ? null : roleNames.GetValueOrDefault(binding.AutoJoinRoleId)
+        }).ToList();
 
         var pending = await unitOfWork.SignInBindingRequestRepository.ListAsync(query => query
             .Where(request => request.ConsumedAt == null && request.ExpiresAt > now)

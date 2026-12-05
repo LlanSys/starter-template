@@ -30,12 +30,14 @@
                     <MudTh>Provider</MudTh>
                     <MudTh>Directory</MudTh>
                     <MudTh>Connected</MudTh>
+                    <MudTh>New People</MudTh>
                     <MudTh Class="st-actions-column">Actions</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Provider">@(context.Provider == ExternalSignInProviders.Google ? "Google" : "Microsoft")</MudTd>
                     <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
                     <MudTd DataLabel="Connected">@Presentation.Format(context.BoundAt)</MudTd>
+                    <MudTd DataLabel="New People">@ST.UI.Blazor.Features.IAM.ExternalSignIn.Pages.AdminSignIn.AccountCreationText(context)</MudTd>
                     <MudTd DataLabel="Actions"
                            Class="st-actions-column">
                         <TableRowActions CanView="false"

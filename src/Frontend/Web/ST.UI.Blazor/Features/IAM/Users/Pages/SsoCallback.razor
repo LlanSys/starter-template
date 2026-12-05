@@ -1,4 +1,5 @@
 @page "/iam/sso-callback"
+@using ST.SharedKernel.Features.IAM.ExternalSignIn
 @layout AuthLayout
 @rendermode InteractiveServer
 @inject IAuthSession AuthSession
@@ -46,6 +47,8 @@
 
     [SupplyParameterFromQuery] public string? Connected { get; set; }
 
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
     private bool _isBusy;
     private bool _isError;
     private string _message = "Processing authentication...";
@@ -64,7 +67,7 @@
         if (string.IsNullOrWhiteSpace(Code))
         {
             _isError = true;
-            _message = "External sign-in could not be completed. Use your established sign-in method or try again.";
+            _message = ErrorMessage(Error);
             return;
         }
 
@@ -111,6 +114,18 @@
         {
             _isBusy = false;
         }
+    }
+
+    /// <summary>Only the fixed error words the API sends are recognised; anything else shows the general message.</summary>
+    internal static string ErrorMessage(string? error)
+    {
+        return error switch
+        {
+            ExternalSignInErrors.Seats => "This workspace has reached its user limit, so an account couldn't be created for you. Ask your administrator to free a seat.",
+            ExternalSignInErrors.UnprovenEmail => "Your account provider doesn't confirm your email address, so an account couldn't be created for you. Ask your administrator for an invitation.",
+            ExternalSignInErrors.ExistingAccount => "An account with your email address already exists. Sign in with your usual method, then connect this provider in account security.",
+            _ => "External sign-in could not be completed. Use your established sign-in method or try again."
+        };
     }
 
     private static string GetDisplayMessage(string? message, string fallback)

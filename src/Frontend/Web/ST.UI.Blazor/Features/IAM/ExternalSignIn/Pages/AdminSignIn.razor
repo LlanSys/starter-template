@@ -109,17 +109,20 @@
                     <MudTh>Provider</MudTh>
                     <MudTh>Directory</MudTh>
                     <MudTh>Connected</MudTh>
+                    <MudTh>New People</MudTh>
                     <MudTh Class="st-actions-column">Actions</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Provider">@ProviderName(context.Provider)</MudTd>
                     <MudTd DataLabel="Directory">@context.DirectoryLabel</MudTd>
                     <MudTd DataLabel="Connected">@Presentation.Format(context.BoundAt)</MudTd>
+                    <MudTd DataLabel="New People">@AccountCreationText(context)</MudTd>
                     <MudTd DataLabel="Actions"
                            Class="st-actions-column">
                         <TableRowActions CanView="false"
-                                         CanEdit="false"
+                                         CanEdit="@(CanManage && !_busy)"
                                          CanDelete="@(CanManage && !_busy)"
+                                         OnEdit="@(() => EditAccountCreationAsync(context))"
                                          OnDelete="@(() => RemoveAsync(context))" />
                     </MudTd>
                 </RowTemplate>
@@ -129,6 +132,63 @@
                 </NoRecordsContent>
             </MudTable>
         </div>
+
+        @if (_editing is not null)
+        {
+            <MudPaper Outlined="true"
+                      Elevation="0"
+                      Class="pa-4 mt-3">
+                <MudText Typo="Typo.subtitle2">New People From @_editing.DirectoryLabel</MudText>
+                <MudRadioGroup T="bool"
+                               @bind-Value="_autoJoin"
+                               Disabled="_busy">
+                    <MudRadio T="bool"
+                              Value="false"
+                              Color="Color.Primary">Invitation only: people need an account here before they can sign in</MudRadio>
+                    <MudRadio T="bool"
+                              Value="true"
+                              Color="Color.Primary">Create an account on first sign-in</MudRadio>
+                </MudRadioGroup>
+                @if (_autoJoin)
+                {
+                    <MudText Typo="Typo.body2"
+                             Class="my-2">
+                        Anyone from this directory who signs in gets an account with the role below and uses a seat. Only roles without administrator permissions are listed.
+                        The provider must confirm their email address. Existing accounts are never matched by email.
+                    </MudText>
+                    @if (_roles.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Info"
+                                  Dense="true">No role is suitable. <MudLink Href="/admin/iam">Create a role</MudLink> without administrator permissions first.</MudAlert>
+                    }
+                    else
+                    {
+                        <MudSelect T="string"
+                                   @bind-Value="_roleId"
+                                   Label="Role for new accounts"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Disabled="_busy">
+                            @foreach (var role in _roles)
+                            {
+                                <MudSelectItem T="string"
+                                               Value="@role.Id">@role.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                }
+                <div class="d-flex justify-end gap-2 mt-3">
+                    <MudButton Size="Size.Small"
+                               OnClick="@(() => _editing = null)">Cancel</MudButton>
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="@(_busy || (_autoJoin && string.IsNullOrEmpty(_roleId)))"
+                               OnClick="SaveAccountCreationAsync">Save</MudButton>
+                </div>
+            </MudPaper>
+        }
 
         <MudText Typo="Typo.subtitle1"
                  Class="mt-6 mb-2">Pending Links</MudText>
