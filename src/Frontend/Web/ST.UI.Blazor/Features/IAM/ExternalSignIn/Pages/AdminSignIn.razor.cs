@@ -24,6 +24,10 @@ public partial class AdminSignIn
     private string? _message;
     private SignInBindingLinkResponse? _newLink;
     private string _newLinkProvider = string.Empty;
+    private SignInBindingResponse? _editing;
+    private bool _autoJoin;
+    private string? _roleId;
+    private IReadOnlyList<SignInAutoJoinRoleResponse> _roles = [];
 
     private bool CanManage => AuthSession.HasPermission(SignInPermissions.Manage);
 
@@ -123,6 +127,63 @@ public partial class AdminSignIn
             // The browser refused clipboard access; the link stays visible in the read-only field to copy by hand.
             SetMessage("Your browser blocked copying. Select the link and copy it instead.", isError: true);
         }
+    }
+
+    internal static string AccountCreationText(SignInBindingResponse binding)
+    {
+        return binding.AutoJoin
+            ? $"Account on first sign-in ({binding.AutoJoinRoleName ?? "role unavailable"})"
+            : "Invitation only";
+    }
+
+    private async Task EditAccountCreationAsync(SignInBindingResponse binding)
+    {
+        _busy = true;
+        _message = null;
+
+        try
+        {
+            var roles = await Bindings.GetAutoJoinRolesAsync();
+
+            if (!roles.IsSuccess)
+            {
+                Show(roles, "Could not load the roles for new accounts.");
+                return;
+            }
+
+            _roles = roles.Data ?? [];
+            _editing = binding;
+            _autoJoin = binding.AutoJoin;
+            _roleId = _roles.Any(role => role.Id == binding.AutoJoinRoleId) ? binding.AutoJoinRoleId : null;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveAccountCreationAsync()
+    {
+        if (_editing is not { } binding)
+        {
+            return;
+        }
+
+        if (_autoJoin)
+        {
+            var role = _roles.FirstOrDefault(item => item.Id == _roleId)?.Name ?? "the chosen role";
+            var confirmed = await ConfirmAsync("Create Accounts On First Sign-In", "Turn On",
+                $"Anyone from {binding.DirectoryLabel} who signs in will get an account with the {role} role. Each account uses a seat. This is logged for audit.");
+
+            if (!confirmed)
+            {
+                return;
+            }
+        }
+
+        _editing = null;
+        await RunAsync(() => Bindings.ConfigureAccountCreationAsync(binding.Id, _autoJoin, _autoJoin ? _roleId : null),
+            "New people setting saved.", "Could not save the new people setting.");
     }
 
     private async Task RemoveAsync(SignInBindingResponse binding)

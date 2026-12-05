@@ -81,6 +81,29 @@ public sealed class SignInBindingsController(ISender sender, IAuthenticationSche
             .ConfigureAwait(false));
     }
 
+    [HttpGet("auto-join-roles")]
+    [RequirePermission(SignInPermissions.Manage)]
+    public async Task<IActionResult> GetAutoJoinRoles(CancellationToken cancellationToken)
+    {
+        return HandleResponse(await sender.Send(new GetAutoJoinRolesQuery(), cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPut("{bindingId:guid}/account-creation")]
+    [RequirePermission(SignInPermissions.Manage)]
+    public async Task<IActionResult> ConfigureAccountCreation(Guid bindingId, ConfigureSignInAccountCreationRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (Refusal() is { } refused)
+        {
+            return refused;
+        }
+
+        return HandleResponse(await sender.Send(new ConfigureSignInAccountCreationCommand(bindingId, request.AutoJoin,
+            request.AutoJoin ? request.RoleId : null), cancellationToken).ConfigureAwait(false));
+    }
+
     private IActionResult? Refusal()
     {
         var proxy = User.HasClaim(claim => claim.Type is "support_grant_id" or "demo_workspace");

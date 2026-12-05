@@ -21,6 +21,7 @@ using ST.Domain.Shared.Contracts.Common;
 using ST.Infrastructure.Configuration;
 using ST.SharedKernel.Dtos.Common;
 using ST.SharedKernel.Features.ControlPlane.Tenants.Dtos;
+using ST.SharedKernel.Features.IAM.ExternalSignIn;
 using ST.SharedKernel.Features.IAM.Users.Dtos;
 
 namespace ST.Api.Features.IAM.Users.Controllers;
@@ -150,13 +151,21 @@ public sealed partial class ExternalSignInController(
 
         var invitationId = Guid.TryParse(ReadState("st_invitation"), out var parsed) ? (Guid?)parsed : null;
         var verifiedEmail = ExternalEmailProof.VerifiedEmail(provider, external.Principal);
+        var principal = external.Principal;
 
         var result = await sender.Send(new ProcessSsoLoginCommand(provider, providerKey,
-            invitationId, ReadState("st_invitation_token"), verifiedEmail), cancellationToken).ConfigureAwait(false);
+            invitationId, ReadState("st_invitation_token"), verifiedEmail,
+            ExternalDirectory.Read(provider, principal)?.Key, principal.FindFirstValue("given_name"),
+            principal.FindFirstValue("family_name"), principal.FindFirstValue("name")), cancellationToken).ConfigureAwait(false);
 
-        return Redirect(result.IsSuccess && result.Data is not null
-            ? QueryHelpers.AddQueryString(returnUrl, "code", result.Data)
-            : QueryHelpers.AddQueryString(returnUrl, "error", "identity"));
+        if (result.IsSuccess && result.Data is not null)
+        {
+            return Redirect(QueryHelpers.AddQueryString(returnUrl, "code", result.Data));
+        }
+
+        // Only fixed words go in the address: the auto-join refusals people can act on, otherwise the general one.
+        var error = ExternalSignInErrors.IsAutoJoinError(result.Error?.Code) ? result.Error!.Code : ExternalSignInErrors.Identity;
+        return Redirect(QueryHelpers.AddQueryString(returnUrl, "error", error));
     }
 
     private async Task<IActionResult> StartAsync(Guid tenantId, string returnUrl, string provider,

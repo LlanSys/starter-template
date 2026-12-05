@@ -4,13 +4,15 @@ using ST.Application.Features.ControlPlane.Tenants.Contracts;
 using ST.Application.Features.IAM.Users.Commands;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.Domain.Shared.Contracts.Common;
+using ST.Infrastructure.Features.IAM.ExternalSignIn.Services;
 using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.SharedKernel.Dtos.Common;
 
 namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 internal sealed class ProcessSsoLogin(
-    UserManager<AppUser> users, ICurrentTenantProvider tenantScope, IAdministratorInvitationService invitations, SsoCodeStore codes)
+    UserManager<AppUser> users, ICurrentTenantProvider tenantScope, IAdministratorInvitationService invitations, SsoCodeStore codes,
+    SignInAutoJoin autoJoin)
     : IRequestHandler<ProcessSsoLoginCommand, AppResponse<string>>
 {
     public async Task<AppResponse<string>> Handle(ProcessSsoLoginCommand command, CancellationToken cancellationToken)
@@ -39,6 +41,15 @@ internal sealed class ProcessSsoLogin(
         else
         {
             user = await users.FindByLoginAsync(command.Provider, command.ProviderKey).ConfigureAwait(false);
+
+            if (user is null && await autoJoin.JoinAsync(command, cancellationToken).ConfigureAwait(false) is { } joined)
+            {
+                if (!joined.IsSuccess)
+                {
+                    return AppResponses.Failure<string>(joined.Error!);
+                }
+                user = joined.Data;
+            }
         }
 
         if (user is null || user.TenantId != tenantScope.TenantId || !user.IsActive || user.IsDeleted || !user.EmailConfirmed

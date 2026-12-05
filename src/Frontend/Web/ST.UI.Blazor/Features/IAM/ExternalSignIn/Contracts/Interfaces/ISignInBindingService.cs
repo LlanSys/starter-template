@@ -17,6 +17,11 @@ public interface ISignInBindingService
 
     Task<AppResponse<bool>> RemoveAsync(Guid bindingId, CancellationToken cancellationToken = default);
 
+    Task<AppResponse<IReadOnlyList<SignInAutoJoinRoleResponse>>> GetAutoJoinRolesAsync(CancellationToken cancellationToken = default);
+
+    Task<AppResponse<bool>> ConfigureAccountCreationAsync(Guid bindingId, bool autoJoin, string? roleId,
+        CancellationToken cancellationToken = default);
+
     Task<AppResponse<SignInBindingsResponse>> GetWorkspaceBindingsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     Task<AppResponse<bool>> ReleaseAsync(Guid tenantId, Guid bindingId, string reason, CancellationToken cancellationToken = default);

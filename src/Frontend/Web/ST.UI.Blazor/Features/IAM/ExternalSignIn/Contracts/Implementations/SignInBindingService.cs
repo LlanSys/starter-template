@@ -41,6 +41,20 @@ internal sealed class SignInBindingService(IBackendApiClient client) : ISignInBi
             unavailableMessage: Unavailable, cancellationToken: cancellationToken);
     }
 
+    public Task<AppResponse<IReadOnlyList<SignInAutoJoinRoleResponse>>> GetAutoJoinRolesAsync(CancellationToken cancellationToken = default)
+    {
+        return client.SendAsync<IReadOnlyList<SignInAutoJoinRoleResponse>>(HttpMethod.Get, $"{BindingsPath}/auto-join-roles",
+            unavailableMessage: Unavailable, cancellationToken: cancellationToken);
+    }
+
+    public Task<AppResponse<bool>> ConfigureAccountCreationAsync(Guid bindingId, bool autoJoin, string? roleId,
+        CancellationToken cancellationToken = default)
+    {
+        return client.SendAsync<bool>(HttpMethod.Put, $"{BindingsPath}/{bindingId:D}/account-creation",
+            new ConfigureSignInAccountCreationRequest(autoJoin, roleId), unavailableMessage: Unavailable,
+            cancellationToken: cancellationToken);
+    }
+
     public Task<AppResponse<SignInBindingsResponse>> GetWorkspaceBindingsAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         return client.SendAsync<SignInBindingsResponse>(HttpMethod.Get, PlatformPath(tenantId),

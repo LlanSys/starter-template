@@ -80,6 +80,33 @@ public sealed class WorkspaceSignInBinding : BaseEntity, ISoftDeletable
         DeletedBy = deletedBy;
     }
 
+    /// <summary>
+    /// Chooses whether people from this directory who have no account yet get one on first sign-in. Auto-join needs
+    /// the role those accounts receive; invite-only clears it.
+    /// </summary>
+    public void ConfigureAccountCreation(SignInAccountCreation accountCreation, string? autoJoinRoleId, string changedBy,
+        DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(changedBy);
+
+        if (!Enum.IsDefined(accountCreation))
+        {
+            throw new ArgumentOutOfRangeException(nameof(accountCreation));
+        }
+
+        var roleId = autoJoinRoleId?.Trim();
+
+        if (accountCreation == SignInAccountCreation.AutoJoin && string.IsNullOrEmpty(roleId))
+        {
+            throw new ArgumentException("Auto-join needs the role new accounts receive.", nameof(autoJoinRoleId));
+        }
+
+        AccountCreation = accountCreation;
+        AutoJoinRoleId = accountCreation == SignInAccountCreation.AutoJoin ? roleId : null;
+        UpdatedBy = changedBy;
+        UpdatedAt = now;
+    }
+
     /// <summary>Platform staff release: a soft delete that records the operator's written reason.</summary>
     public void Release(string releasedBy, DateTimeOffset now, string reason)
     {

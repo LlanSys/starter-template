@@ -49,6 +49,8 @@ public static class IamModuleDI
         services.AddScoped<IamDelegation>();
         services.AddScoped<IPlatformStaffService, PlatformStaffService>();
         services.AddScoped<ISignInDirectoryPolicy, SignInDirectoryPolicy>();
+        services.AddScoped<AutoJoinRoles>();
+        services.AddScoped<SignInAutoJoin>();
         services.AddScoped<ITenantAccountLimitProvider, TenantAccountLimitProvider>();
         services.AddScoped<IAppUserService, AppUserService>();
         services.AddScoped<ISessionService, SessionService>();
