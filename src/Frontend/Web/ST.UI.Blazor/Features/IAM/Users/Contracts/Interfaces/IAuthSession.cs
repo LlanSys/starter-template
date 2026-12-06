@@ -6,13 +6,40 @@ namespace ST.UI.Blazor.Features.IAM.Users.Contracts.Interfaces;
 public interface IAuthSession
 {
     event Action? AuthenticationChanged;
-    bool IsInitialized { get; }
-    bool IsAuthenticated { get; }
-    CurrentUserResponse? CurrentUser { get; }
-    string? ProfilePictureDataUri { get; }
-    string? PendingTwoFactorUserId { get; }
-    string? LastError { get; }
-    bool MfaEnrollmentRequired { get; }
+    bool IsInitialized
+    {
+        get;
+    }
+    bool IsAuthenticated
+    {
+        get;
+    }
+    CurrentUserResponse? CurrentUser
+    {
+        get;
+    }
+    string? ProfilePictureDataUri
+    {
+        get;
+    }
+    string? PendingTwoFactorUserId
+    {
+        get;
+    }
+
+    /// <summary>True while a password or external sign-in in this circuit is waiting for its second factor.</summary>
+    bool HasPendingTwoFactorChallenge
+    {
+        get;
+    }
+    string? LastError
+    {
+        get;
+    }
+    bool MfaEnrollmentRequired
+    {
+        get;
+    }
 
     Task InitializeAsync();
     Task RefreshAsync();

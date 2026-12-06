@@ -16,9 +16,6 @@
                   Model="VerificationModel"
                   OnValidSubmit="VerifyAsync">
             <DataAnnotationsValidator />
-            <input type="hidden"
-                   name="VerificationModel.UserId"
-                   value="@VerificationModel!.UserId" />
 
             <div class="form-stack">
                 <div>
@@ -53,9 +50,6 @@
 @code {
     private const string VerifyTwoFactorFormName = "iam-verify-two-factor";
 
-    [SupplyParameterFromQuery(Name = "userId")]
-    public string? UserId { get; set; }
-
     [SupplyParameterFromForm(FormName = VerifyTwoFactorFormName)]
     private TotpVerificationModel? VerificationModel { get; set; }
 
@@ -76,12 +70,15 @@
 
         await AuthSession.InitializeAsync();
 
-        var model = VerificationModel ??= new();
-        model.UserId = AuthSession.PendingTwoFactorUserId ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(model.UserId))
+        // The challenge token from the sign-in step lives only in this circuit; without it there is nothing to verify.
+        if (!AuthSession.HasPendingTwoFactorChallenge)
         {
             Navigation.NavigateTo("/iam/sign-in");
+            return;
         }
+
+        var model = VerificationModel ??= new();
+        model.UserId = AuthSession.PendingTwoFactorUserId!;
 
         StateHasChanged();
     }

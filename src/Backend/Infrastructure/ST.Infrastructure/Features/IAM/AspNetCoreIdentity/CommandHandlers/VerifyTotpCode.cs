@@ -75,7 +75,7 @@ internal sealed class VerifyTotpCode(
                     || enrollmentSession.FindFirstValue(ClaimTypes.NameIdentifier) != user.Id
                     || enrollmentSession.FindFirstValue("tenant_id") != user.TenantId.ToString())
                 {
-                    return AppResponses.Failure<VerifyOtpResponse>("Sign in before verifying authenticator setup.");
+                    return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized("Sign in before verifying authenticator setup."));
                 }
 
                 ServiceLogDefinitions.LogUsingTempSecret(logger, user.Id);
@@ -119,7 +119,8 @@ internal sealed class VerifyTotpCode(
             {
                 if (!firstFactor)
                 {
-                    return AppResponses.Failure<VerifyOtpResponse>("Sign in again before verifying your authenticator.");
+                    ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
+                    return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized("Sign in again before verifying your authenticator."));
                 }
 
                 verification = await VerifyUserTotpAsync(user, request.Code, cancellationToken).ConfigureAwait(false);
