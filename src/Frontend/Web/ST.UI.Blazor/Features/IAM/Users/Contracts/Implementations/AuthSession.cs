@@ -94,7 +94,11 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
                     else
                     {
                         LastError = GetMeaningfulMessage(currentUser.Message, "Your saved session is no longer valid. Please sign in again.");
-                        await TryClearStorageAsync().ConfigureAwait(false);
+
+                        if (!currentUser.Error.IsServiceFailure())
+                        {
+                            await TryClearStorageAsync().ConfigureAwait(false);
+                        }
                     }
                 }
             }
@@ -118,7 +122,7 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
 
     public async Task RefreshAsync()
     {
-        await RefreshCurrentUserAsync().ConfigureAwait(false);
+        await RefreshCurrentUserAsync(keepUserOnServiceFailure: true).ConfigureAwait(false);
         IsInitialized = true;
     }
 
@@ -280,9 +284,16 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
             && CurrentUser?.Roles?.Contains(role, StringComparer.OrdinalIgnoreCase) == true;
     }
 
-    private async Task RefreshCurrentUserAsync()
+    private async Task RefreshCurrentUserAsync(bool keepUserOnServiceFailure = false)
     {
         var currentUser = await authService.GetCurrentUserAsync().ConfigureAwait(false);
+
+        if (keepUserOnServiceFailure && CurrentUser is not null && !currentUser.IsSuccess && currentUser.Error.IsServiceFailure())
+        {
+            LastError = GetMeaningfulMessage(currentUser.Message, "The identity service is unavailable. Please try again.");
+            return;
+        }
+
         CurrentUser = currentUser.IsSuccess ? currentUser.Data : null;
         LastError = currentUser.IsSuccess ? null : GetMeaningfulMessage(currentUser.Message, "The API did not return a current user profile.");
         ProfilePictureDataUri = null;
