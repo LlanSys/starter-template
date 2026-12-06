@@ -6,11 +6,7 @@ using MediatR;
 namespace ST.Application.Features.IAM.ExternalSignIn.Queries;
 
 /// <summary>Bindings and pending binding links of the current workspace. Never cached: it is security state.</summary>
-public sealed record GetSignInBindingsQuery : IRequest<AppResponse<SignInBindingsResponse>>, ICachableRequest
+public sealed record GetSignInBindingsQuery : IRequest<AppResponse<SignInBindingsResponse>>, IUncachedQuery
 {
-    public string CacheGroup => "sign-in-bindings";
-    public string Discriminator => string.Empty;
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Sign-in directory bindings enforce which identities may enter; edits must apply immediately.";
 }

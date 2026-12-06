@@ -157,6 +157,24 @@ public sealed class ApplicationLayerTests
     }
 
     [Fact]
+    public void Queries_Should_Not_Set_BypassCache_Directly()
+    {
+        // A fresh read says why through IUncachedQuery.CacheBypassReason; a hand-written BypassCache
+        // override gives no reason and hides security-sensitive reads among ordinary ones.
+        var featuresRoot = Path.Combine(AssemblyReferences.RepoRoot, "src", "Backend", "Application", "ST.Application", "Features");
+
+        var offenders = Directory
+            .EnumerateFiles(featuresRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(path), @"bool\s+BypassCache"))
+            .Select(path => Path.GetRelativePath(featuresRoot, path))
+            .ToList();
+
+        offenders.Should().BeEmpty(
+            because: "a query that must always read fresh implements IUncachedQuery and states CacheBypassReason instead of overriding BypassCache. Found: {0}",
+            string.Join(", ", offenders));
+    }
+
+    [Fact]
     public void Application_Should_Not_Reference_Entity_Framework_Core()
     {
         var forbiddenReferences = AssemblyReferences.Application

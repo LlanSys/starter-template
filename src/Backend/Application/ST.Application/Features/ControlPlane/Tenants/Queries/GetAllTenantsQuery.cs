@@ -7,11 +7,7 @@ using MediatR;
 
 namespace ST.Application.Features.ControlPlane.Tenants.Queries;
 
-public record GetAllTenantsQuery : IRequest<AppResponse<List<TenantResponse>>>, ICachableRequest
+public record GetAllTenantsQuery : IRequest<AppResponse<List<TenantResponse>>>, IUncachedQuery
 {
-    public bool BypassCache => true; // Operator configuration must reflect approvals and entitlement edits immediately.
-    public string CacheGroup => "tenants";
-    public string Discriminator => "all";
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "Operator configuration must reflect approvals and entitlement edits immediately.";
 }

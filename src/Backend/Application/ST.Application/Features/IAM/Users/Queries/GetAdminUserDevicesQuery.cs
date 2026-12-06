@@ -5,11 +5,7 @@ using MediatR;
 
 namespace ST.Application.Features.IAM.Users.Queries;
 
-public sealed record GetAdminUserDevicesQuery : IRequest<AppResponse<IReadOnlyList<AdminUserDeviceResponse>>>, ICachableRequest
+public sealed record GetAdminUserDevicesQuery : IRequest<AppResponse<IReadOnlyList<AdminUserDeviceResponse>>>, IUncachedQuery
 {
-    public string CacheGroup => "iam-admin";
-    public string Discriminator => "user-devices";
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Device listings are security-sensitive and must show revocations immediately.";
 }

@@ -5,13 +5,9 @@ using ST.SharedKernel.Dtos.Common;
 using ST.SharedKernel.Features.ControlPlane.Tenants.Dtos;
 namespace ST.Application.Features.ControlPlane.Tenants.Queries;
 
-public sealed record GetTenantFrontendAddressQuery(Guid Id) : IRequest<AppResponse<TenantFrontendAddressResponse>>, ICachableRequest
+public sealed record GetTenantFrontendAddressQuery(Guid Id) : IRequest<AppResponse<TenantFrontendAddressResponse>>, IUncachedQuery
 {
-    public string CacheGroup => "tenants";
-    public string Discriminator => "frontend-address:" + Id;
-    public string? CacheUserId => null;
-    public bool BypassCache => true;
-    public bool IsVersioned => false;
+    string IUncachedQuery.CacheBypassReason => "Frontend address changes redirect sign-in and must apply immediately.";
 }
 internal sealed class GetTenantFrontendAddressHandler(IControlPlaneUnitOfWork unit) : IRequestHandler<GetTenantFrontendAddressQuery, AppResponse<TenantFrontendAddressResponse>>
 {

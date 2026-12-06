@@ -9,11 +9,7 @@ namespace ST.Application.Features.IAM.ExternalSignIn.Queries;
 /// Roles the current administrator may choose for accounts created on first sign-in. Never cached: it depends on the
 /// caller's own grants.
 /// </summary>
-public sealed record GetAutoJoinRolesQuery : IRequest<AppResponse<IReadOnlyList<SignInAutoJoinRoleResponse>>>, ICachableRequest
+public sealed record GetAutoJoinRolesQuery : IRequest<AppResponse<IReadOnlyList<SignInAutoJoinRoleResponse>>>, IUncachedQuery
 {
-    public string CacheGroup => "sign-in-auto-join-roles";
-    public string Discriminator => string.Empty;
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Auto-join roles decide the access new sign-ins receive; edits must apply immediately.";
 }

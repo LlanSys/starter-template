@@ -8,11 +8,7 @@ namespace ST.Application.Features.IAM.ExternalSignIn.Queries;
 /// Checks a binding link in the current workspace without consuming it, and returns its provider. Never cached: the
 /// link's state changes when it is used or revoked.
 /// </summary>
-public sealed record InspectSignInBindingRequestQuery(string Ticket) : IRequest<AppResponse<string>>, ICachableRequest
+public sealed record InspectSignInBindingRequestQuery(string Ticket) : IRequest<AppResponse<string>>, IUncachedQuery
 {
-    public string CacheGroup => "sign-in-binding-links";
-    public string Discriminator => string.Empty;
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Binding tickets are single-use security tokens; a stale read could accept a spent ticket.";
 }

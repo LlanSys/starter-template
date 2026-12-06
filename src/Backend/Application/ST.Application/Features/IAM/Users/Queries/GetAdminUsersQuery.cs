@@ -7,11 +7,7 @@ using MediatR;
 namespace ST.Application.Features.IAM.Users.Queries;
 
 public sealed record GetAdminUsersQuery(AdminUserSearchRequest SearchRequest)
-    : IRequest<AppResponse<PagedResponse<AdminUserListResponse, string>>>, ICachableRequest
+    : IRequest<AppResponse<PagedResponse<AdminUserListResponse, string>>>, IUncachedQuery
 {
-    public string CacheGroup => "iam-admin";
-    public string Discriminator => CacheKeys.Discriminator(SearchRequest);
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "User administration is security-sensitive; status, lock and role changes must show immediately.";
 }
