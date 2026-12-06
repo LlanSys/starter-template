@@ -38,6 +38,7 @@ internal sealed class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMid
         "passKey",
         "password",
         "refreshToken",
+        "challengeToken",
         "secret",
         "secretKey",
         "token",
@@ -80,6 +81,7 @@ internal sealed class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMid
                 leaveOpen: true);              // must leave open — downstream still needs it
 
             string body = string.Empty;
+
             try
             {
                 body = await reader.ReadToEndAsync(context.RequestAborted).ConfigureAwait(false);
@@ -113,6 +115,7 @@ internal sealed class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMid
         try
         {
             var json = JsonNode.Parse(body);
+
             if (json is null)
             {
                 return "[empty-json-body]";

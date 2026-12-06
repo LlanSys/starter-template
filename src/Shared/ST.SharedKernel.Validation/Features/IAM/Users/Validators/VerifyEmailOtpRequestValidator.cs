@@ -16,6 +16,8 @@ public sealed class VerifyEmailOtpRequestValidator : Validator<VerifyEmailOtpReq
             .NotEmpty()
             .Must(static purpose => Enum.TryParse<OtpPurpose>(purpose, ignoreCase: true, out _))
             .WithMessage("OTP purpose is not supported.");
+
         RuleFor(request => request.DeviceFingerprint).MaximumLength(256);
+        RuleFor(request => request.ChallengeToken).MaximumLength(4096);
     }
 }

@@ -15,8 +15,12 @@ public sealed class SendEmailOtpRequestValidator : Validator<SendEmailOtpRequest
             .NotEmpty()
             .Must(BeKnownOtpPurpose)
             .WithMessage("OTP purpose is not supported.");
+
+        RuleFor(request => request.ChallengeToken).MaximumLength(4096);
     }
 
     private static bool BeKnownOtpPurpose(string purpose)
-        => Enum.TryParse<OtpPurpose>(purpose, ignoreCase: true, out _);
+    {
+        return Enum.TryParse<OtpPurpose>(purpose, ignoreCase: true, out _);
+    }
 }

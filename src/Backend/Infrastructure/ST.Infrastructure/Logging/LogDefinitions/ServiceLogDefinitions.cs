@@ -184,6 +184,9 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 3490, Level = LogLevel.Warning, Message = "Invalid email OTP for user {UserId}")]
     public static partial void LogInvalidEmailOtp(ILogger logger, string userId);
 
+    [LoggerMessage(EventId = 3495, Level = LogLevel.Warning, Message = "Two-factor sign-in step for user {UserId} was refused: no valid sign-in challenge")]
+    public static partial void LogTwoFactorChallengeRejected(ILogger logger, string userId);
+
     [LoggerMessage(EventId = 3454, Level = LogLevel.Information, Message = "Email confirmed via OTP for user {UserId}")]
     public static partial void LogEmailConfirmedViaOtp(ILogger logger, string userId);
 
