@@ -30,7 +30,7 @@
                                        Size="Size.Small"
                                        StartIcon="@Icons.Material.Filled.Rule">Apply Template</MudButton>
                         }
-                        <MudButton Variant="Variant.Outlined"
+                        <MudButton Variant="Variant.Filled"
                                    Size="Size.Small"
                                    Color="Color.Primary"
                                    StartIcon="@Icons.Material.Filled.Add"
@@ -38,7 +38,7 @@
                     }
                     else if (ActiveTab == "permissions" && AuthSession.HasPermission("roles.manage_permissions"))
                     {
-                        <MudButton Variant="Variant.Outlined"
+                        <MudButton Variant="Variant.Filled"
                                    Size="Size.Small"
                                    Color="Color.Primary"
                                    StartIcon="@Icons.Material.Filled.Add"
@@ -46,7 +46,7 @@
                     }
                     else if (ActiveTab == "users" && AuthSession.HasPermission("users.create"))
                     {
-                        <MudButton Variant="Variant.Outlined"
+                        <MudButton Variant="Variant.Filled"
                                    Size="Size.Small"
                                    Color="Color.Primary"
                                    StartIcon="@Icons.Material.Filled.Add"
