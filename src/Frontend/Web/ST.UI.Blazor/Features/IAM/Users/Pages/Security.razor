@@ -143,7 +143,7 @@
                     }
                 }
 
-                <MudButton Variant="Variant.Outlined"
+                <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            OnClick="RegisterPasskeyAsync"
                            Disabled="@_isRegisteringPasskey"
@@ -204,7 +204,7 @@
                 <MudStack Row="true"
                           Spacing="2"
                           Class="security-actions">
-                    <MudButton Variant="Variant.Outlined"
+                    <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
                                OnClick="StartTotpSetupAsync"
                                Disabled="@(_isBusy || IsTotpEnabled)"

@@ -17,7 +17,7 @@
         {
             <MudButton OnClick="NewEntry"
                        Disabled="_busy || _module?.IsRetired == true"
-                       Variant="Variant.Outlined"
+                       Variant="Variant.Filled"
                        Color="Color.Primary"
                        Size="Size.Small"
                        StartIcon="@Icons.Material.Filled.Add">@UiLabels.TitleCase(_tab is 0 or 1 ? "Register Page" : _tab == 2 ? "Add Permission" : "Add Role Template")</MudButton>
