@@ -6,11 +6,7 @@ using ST.SharedKernel.Features.Shared.Dashboard;
 namespace ST.Application.Features.Shared.Dashboard;
 
 public sealed record GetDashboardAttentionQuery(DashboardAttentionAccess Access)
-    : IRequest<AppResponse<IReadOnlyList<DashboardAttentionItemResponse>>>, ICachableRequest
+    : IRequest<AppResponse<IReadOnlyList<DashboardAttentionItemResponse>>>, IUncachedQuery
 {
-    public bool BypassCache => true;
-    public string CacheGroup => "dashboard-attention";
-    public string Discriminator => "current-actor";
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
+    string IUncachedQuery.CacheBypassReason => "Attention items depend on the acting user's live task and approval state.";
 }

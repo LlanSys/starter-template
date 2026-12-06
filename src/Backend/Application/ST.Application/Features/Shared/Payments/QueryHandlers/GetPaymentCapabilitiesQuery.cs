@@ -8,11 +8,7 @@ using MediatR;
 namespace ST.Application.Features.Shared.Payments.QueryHandlers;
 
 public sealed record GetPaymentCapabilitiesQuery
-    : IRequest<AppResponse<IReadOnlyCollection<PaymentProviderCapabilityResponse>>>, ICachableRequest
+    : IRequest<AppResponse<IReadOnlyCollection<PaymentProviderCapabilityResponse>>>, IUncachedQuery
 {
-    public string CacheGroup => "payments";
-    public string Discriminator => "capabilities";
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Provider capabilities reflect current payment configuration.";
 }

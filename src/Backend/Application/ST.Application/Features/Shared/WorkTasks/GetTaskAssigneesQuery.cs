@@ -5,11 +5,7 @@ using ST.SharedKernel.Features.Shared.Dashboard;
 
 namespace ST.Application.Features.Shared.WorkTasks;
 
-public sealed record GetTaskAssigneesQuery(DashboardTaskKey Task, string? Search) : IRequest<AppResponse<IReadOnlyList<DashboardTaskAssigneeResponse>>>, ICachableRequest
+public sealed record GetTaskAssigneesQuery(DashboardTaskKey Task, string? Search) : IRequest<AppResponse<IReadOnlyList<DashboardTaskAssigneeResponse>>>, IUncachedQuery
 {
-    public bool BypassCache => true;
-    public string CacheGroup => "work-tasks";
-    public string Discriminator => "live-actor";
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
+    string IUncachedQuery.CacheBypassReason => "Assignee options depend on the acting user's live permissions.";
 }

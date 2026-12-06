@@ -8,12 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ST.Application.Features.IAM.ReferenceData.Queries;
 
-
-public sealed record GetIamReferenceDataQuery : IRequest<AppResponse<IamReferenceDataResponse>>, ICachableRequest
+public sealed record GetIamReferenceDataQuery : IRequest<AppResponse<IamReferenceDataResponse>>, IUncachedQuery
 {
-    public bool BypassCache => true;
-    public string CacheGroup => "iam-reference-data";
-    public string Discriminator => CacheKeys.Discriminator("all");
-    public string? CacheUserId => null;
-    public bool IsVersioned => true;
+    string IUncachedQuery.CacheBypassReason => "Administration forms must offer the current reference values.";
 }

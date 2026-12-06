@@ -18,11 +18,7 @@ public sealed record GetPaymentHistoryQuery(
     DateTimeOffset? StartDate = null,
     DateTimeOffset? EndDate = null,
     PaymentStatus? Status = null)
-    : IRequest<AppResponse<PagedResponse<PaymentHistoryItemResponse, Guid>>>, ICachableRequest
+    : IRequest<AppResponse<PagedResponse<PaymentHistoryItemResponse, Guid>>>, IUncachedQuery
 {
-    public string CacheGroup => "payments";
-    public string Discriminator => CacheKeys.Entity("history", $"{Cursor}_{PageSize}");
-    public string? CacheUserId => null;
-    public bool IsVersioned => false;
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Payment history changes through provider callbacks and webhooks.";
 }

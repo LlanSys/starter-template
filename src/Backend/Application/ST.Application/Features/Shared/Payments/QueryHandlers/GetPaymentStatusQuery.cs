@@ -7,15 +7,7 @@ using MediatR;
 namespace ST.Application.Features.Shared.Payments.QueryHandlers;
 
 public sealed record GetPaymentStatusQuery(string Provider, string PaymentReference)
-    : IRequest<AppResponse<PaymentStatusResponse>>, ICachableRequest
+    : IRequest<AppResponse<PaymentStatusResponse>>, IUncachedQuery
 {
-    public string CacheGroup => "payments";
-
-    public string Discriminator => CacheKeys.Entity(Provider, PaymentReference);
-
-    public string? CacheUserId => null;
-
-    public bool IsVersioned => false;
-
-    public bool BypassCache => true;
+    string IUncachedQuery.CacheBypassReason => "Payment status changes through provider callbacks and webhooks.";
 }
