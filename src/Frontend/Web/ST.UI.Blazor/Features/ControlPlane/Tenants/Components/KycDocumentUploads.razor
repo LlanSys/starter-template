@@ -43,7 +43,8 @@
                     <MudButton OnClick="@(() => RemoveRow(row))"
                                Disabled="Blocked"
                                Size="Size.Small"
-                               Class="ml-2">Remove Row</MudButton>
+                               Class="ml-2"
+                               Color="Color.Error">Remove Row</MudButton>
                 </MudStack>
             }
             else
@@ -94,8 +95,8 @@
                 </div>
                 <MudButton OnClick="@(() => UploadAsync(row))"
                            Disabled="@(Blocked || row.File is null || !HasType(row))"
-                           Color="Color.Primary"
-                           Variant="Variant.Outlined"
+                           Color="Color.Success"
+                           Variant="Variant.Filled"
                            Size="Size.Small"
                            aria-label="@($"Upload {Name(row)}")">Upload</MudButton>
             </div>
@@ -105,4 +106,6 @@
 <MudButton Class="mt-3"
            OnClick="AddRow"
            Disabled="@(Blocked || _rows.Count >= Types.Count + 20)"
-           StartIcon="@Icons.Material.Filled.Add">Add Document</MudButton>
+           StartIcon="@Icons.Material.Filled.Add"
+           Variant="Variant.Outlined"
+           Color="Color.Primary">Add Document</MudButton>

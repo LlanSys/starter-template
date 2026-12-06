@@ -7,7 +7,7 @@ The Access Catalog is the administration listing reference. A compact admin-cent
 Pages opened from Admin Center include **Back to Admin Center** above their card and use Title Case page headings. Support Access follows this rule too.
 
 1. Put the listing in one white, lightly bordered card.
-2. Place its neutral title and right-aligned primary Add action in the same header. Use the Add icon for entry actions.
+2. Place its neutral title and right-aligned outlined primary Add action in the same header. Use the Add icon for entry actions.
 3. Put optional Title Case tabs immediately below that header. Changing tabs changes the header action where appropriate.
 4. Put search and filters below tabs, above the table.
 5. Use compact white table rows, a subtle neutral header shade and horizontal overflow inside the data container. Set a wide data minimum using `--st-table-min-width` on MudTable; do not set a minimum width on the outer component, which would move paging controls off-screen.
@@ -125,7 +125,7 @@ Task-assignment verification: 35 focused integration checks, 217 unit tests and 
 
 TableRowActions always reserves View, Edit, Delete and More slots in that order. Unavailable actions remain disabled; an empty More menu is a disabled grey icon. Tables with informational indicators reserve the additional indicator slot across their rows. Operational-task and support lists use their own fixed workflow slots, with existing permission/state checks controlling availability. Disabled controls grant no authority.
 
-Entry actions use Add, while persistence forms use a green Success Save button and Save icon. Delete actions and delete confirmations use Error; Remove actions and confirmations (such as removing a passkey on the Security page) follow the same Delete styling. Other workflow actions retain their specific meaning, such as Approve, Connect or Verify. Button and action-menu labels use Title Case without changing the underlying action keys. Dialog headers use a neutral shaded surface and divider. Status chips use light semantic tints and dark readable text rather than filled high-contrast badges.
+Buttons follow their role: entry actions are outlined Primary with an icon (usually Add), actions that commit data (Save, Submit, Approve, Send, Copy Link) are filled green Success, and Cancel and other secondary actions are text buttons. Persistence forms label the commit button Save with the Save icon. Delete actions and delete confirmations use Error; Remove actions and confirmations (such as removing a passkey on the Security page) follow the same Delete styling. ConfirmDialog colours its confirm button from its label: destructive verbs (Delete, Remove, Deactivate, Revoke, Retire, Suspend, Disable, End, Reset) use Error and everything else Success. Button and action-menu labels use Title Case without changing the underlying action keys. Dialog headers use a neutral shaded surface and divider. Status chips use light semantic tints and dark readable text rather than filled high-contrast badges.
 
 Profile uses a compact identity summary, readable account-status badges, a styled private-photo selector and account details. Account header context shows Profile or Security for account routes; support and Demo notices retain precedence. The MudMenu account dropdown closes on navigation, click-away or Escape. Connected sign-in actions use provider brand icons and a wrapping row with spacing. Existing authentication, password-confirmation, private-asset and session boundaries remain intact.
 

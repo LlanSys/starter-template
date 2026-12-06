@@ -28,7 +28,7 @@
                 <div class="d-flex align-center gap-3 flex-wrap">
                     @if (IsConfigured(ExternalSignInProviders.Microsoft))
                     {
-                        <MudButton Variant="Variant.Filled"
+                        <MudButton Variant="Variant.Outlined"
                                    Size="Size.Small"
                                    Color="Color.Primary"
                                    StartIcon="@Icons.Material.Filled.Add"
@@ -37,7 +37,7 @@
                     }
                     @if (IsConfigured(ExternalSignInProviders.Google))
                     {
-                        <MudButton Variant="Variant.Filled"
+                        <MudButton Variant="Variant.Outlined"
                                    Size="Size.Small"
                                    Color="Color.Primary"
                                    StartIcon="@Icons.Material.Filled.Add"
@@ -85,7 +85,7 @@
                 <div class="d-flex gap-2 mt-2">
                     <MudButton Variant="Variant.Filled"
                                Size="Size.Small"
-                               Color="Color.Primary"
+                               Color="Color.Success"
                                StartIcon="@Icons.Material.Filled.ContentCopy"
                                OnClick="CopyLinkAsync">Copy Link</MudButton>
                     <MudButton Variant="Variant.Text"
@@ -182,7 +182,7 @@
                                OnClick="@(() => _editing = null)">Cancel</MudButton>
                     <MudButton Size="Size.Small"
                                Variant="Variant.Filled"
-                               Color="Color.Primary"
+                               Color="Color.Success"
                                StartIcon="@Icons.Material.Filled.Save"
                                Disabled="@(_busy || (_autoJoin && string.IsNullOrEmpty(_roleId)))"
                                OnClick="SaveAccountCreationAsync">Save</MudButton>

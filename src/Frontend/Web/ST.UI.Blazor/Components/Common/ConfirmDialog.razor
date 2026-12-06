@@ -5,13 +5,13 @@
     <DialogActions>
         <div class="d-flex justify-end w-100"
              style="gap: 1rem;">
-            <MudButton Variant="Variant.Outlined"
+            <MudButton Variant="Variant.Text"
                        Size="Size.Small"
                        Color="Color.Default"
                        OnClick="Cancel">Cancel</MudButton>
             <MudButton Variant="Variant.Filled"
                        Size="Size.Small"
-                       Color="@(IsDestructive ? Color.Error : IsSave ? Color.Success : Color.Primary)"
+                       Color="@(IsDestructive ? Color.Error : Color.Success)"
                        StartIcon="@(IsDelete ? Icons.Material.Filled.Delete : IsSave ? Icons.Material.Filled.Save : IsDestructive ? Icons.Material.Filled.Block : Icons.Material.Filled.Check)"
                        OnClick="Confirm">@UiLabels.TitleCase(ConfirmText)</MudButton>
         </div>
@@ -33,7 +33,11 @@
     private bool IsDestructive => IsDelete
         || ConfirmText.StartsWith("Deactivate", StringComparison.OrdinalIgnoreCase)
         || ConfirmText.StartsWith("Revoke", StringComparison.OrdinalIgnoreCase)
-        || ConfirmText.StartsWith("Retire", StringComparison.OrdinalIgnoreCase);
+        || ConfirmText.StartsWith("Retire", StringComparison.OrdinalIgnoreCase)
+        || ConfirmText.StartsWith("Suspend", StringComparison.OrdinalIgnoreCase)
+        || ConfirmText.StartsWith("Disable", StringComparison.OrdinalIgnoreCase)
+        || ConfirmText.StartsWith("End", StringComparison.OrdinalIgnoreCase)
+        || ConfirmText.StartsWith("Reset", StringComparison.OrdinalIgnoreCase);
 
     private bool IsDelete => ConfirmText.StartsWith("Delete", StringComparison.OrdinalIgnoreCase)
         || ConfirmText.StartsWith("Remove", StringComparison.OrdinalIgnoreCase);

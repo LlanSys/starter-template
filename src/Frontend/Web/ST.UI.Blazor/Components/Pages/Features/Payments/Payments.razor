@@ -149,7 +149,7 @@
                                     <div class="modal-actions mt-4">
                                         <MudButton Variant="Variant.Filled"
                                                    Disabled="@(_isSubmitting || _selectedCapability == null || !_selectedCapability.IsEnabled)"
-                                                   Color="Color.Primary"
+                                                   Color="Color.Success"
                                                    OnClick="StartCheckoutAsync">@UiLabels.TitleCase(_isSubmitting ? "Processing..." : "Initiate Checkout")</MudButton>
                                     </div>
                                 </MudItem>
@@ -293,7 +293,7 @@
                                                    OnClick="ClearFiltersAsync"
                                                    title="Clear filters" />
                                 }
-                                <MudButton Variant="Variant.Outlined"
+                                <MudButton Variant="Variant.Text"
                                            Size="Size.Small"
                                            StartIcon="@Icons.Material.Filled.Refresh"
                                            OnClick="LoadHistoryAsync">Refresh</MudButton>
@@ -427,7 +427,7 @@
                                     </div>
                                     <p class="text-muted mb-3">Registers the validation and confirmation URLs with Safaricom. This only works if your M-Pesa sandbox credentials and callback URLs are configured correctly.</p>
                                     <MudButton Variant="Variant.Filled"
-                                               Color="Color.Primary"
+                                               Color="Color.Success"
                                                OnClick="RegisterUrlsAsync"
                                                Disabled="_isSubmittingAdmin">Register URLs</MudButton>
                                 </MudPaper>
@@ -474,7 +474,7 @@
                                         </MudGrid>
                                         <div class="mt-3">
                                             <MudButton Variant="Variant.Filled"
-                                                       Color="Color.Primary"
+                                                       Color="Color.Success"
                                                        OnClick="SimulateC2BAsync"
                                                        Disabled="_isSubmittingAdmin">Simulate Payment</MudButton>
                                         </div>
