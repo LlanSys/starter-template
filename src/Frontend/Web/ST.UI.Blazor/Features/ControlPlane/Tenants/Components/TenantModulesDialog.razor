@@ -13,27 +13,55 @@
 
             @foreach (var module in _enabledModules)
             {
-                <MudItem xs="12" Class="d-flex align-center">
-                    <MudText Typo="Typo.body1" Class="flex-grow-1">@(_modules.FirstOrDefault(option => option.Key.Equals(module, StringComparison.OrdinalIgnoreCase))?.Name ?? module)</MudText>
+                <MudItem xs="12"
+                         Class="d-flex align-center">
+                    <MudText Typo="Typo.body1"
+                             Class="flex-grow-1">@(_modules.FirstOrDefault(option => option.Key.Equals(module, StringComparison.OrdinalIgnoreCase))?.Name ?? module)</MudText>
                     @if (module.Equals("Core", StringComparison.OrdinalIgnoreCase) || module.Equals("IAM", StringComparison.OrdinalIgnoreCase))
-                    { <MudText Typo="Typo.caption">Required</MudText> }
-                    else { <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveModuleAsync(module))" title="Remove module" Disabled="_isBusy" /> }
+                    {
+                        <MudText Typo="Typo.caption">Required</MudText>
+                    }
+                    else
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                       Size="Size.Small"
+                                       Color="Color.Error"
+                                       OnClick="@(() => RemoveModuleAsync(module))"
+                                       title="Remove module"
+                                       Disabled="_isBusy" />
+                    }
                 </MudItem>
             }
 
-            <MudItem xs="12" Class="mt-4">
+            <MudItem xs="12"
+                     Class="mt-4">
                 <div class="d-flex gap-2">
-                    <MudSelect T="string" @bind-Value="_newModuleKey" Label="Module" Margin="Margin.Dense" Variant="Variant.Outlined" Disabled="_isBusy">
+                    <MudSelect T="string"
+                               @bind-Value="_newModuleKey"
+                               Label="Module"
+                               Margin="Margin.Dense"
+                               Variant="Variant.Outlined"
+                               Disabled="_isBusy">
                         @foreach (var option in _modules.Where(module => module.IsActive && module.IsImplemented && !TemplateNavigation.IsRetiredModule(module.Key) && !_enabledModules.Contains(module.Key, StringComparer.OrdinalIgnoreCase)))
-                        { <MudSelectItem Value="@option.Key">@option.Name</MudSelectItem> }
+                        {
+                            <MudSelectItem Value="@option.Key">@option.Name</MudSelectItem>
+                        }
                     </MudSelect>
-                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Class="mt-1" OnClick="AddModuleAsync" Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy)">Add</MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               Class="mt-1"
+                               OnClick="AddModuleAsync"
+                               Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy)"
+                               StartIcon="@Icons.Material.Filled.Add">Add</MudButton>
                 </div>
             </MudItem>
         </MudGrid>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="Cancel">Close</MudButton>
+        <MudButton Variant="Variant.Text"
+                   Size="Size.Small"
+                   OnClick="Cancel">Close</MudButton>
     </DialogActions>
 </MudDialog>
 

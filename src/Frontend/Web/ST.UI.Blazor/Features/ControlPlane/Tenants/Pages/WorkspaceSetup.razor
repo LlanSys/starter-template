@@ -60,7 +60,7 @@
         {
             <MudButton OnClick="PrepareAsync"
                        Disabled="_busy"
-                       Color="Color.Primary"
+                       Color="Color.Success"
                        Variant="Variant.Filled"
                        Class="mt-3">Queue Administrator Invitation</MudButton>
         }
@@ -68,7 +68,7 @@
         {
             <MudButton OnClick="@(() => ChangeInvitationAsync("resend"))"
                        Disabled="_busy"
-                       Variant="Variant.Outlined"
+                       Variant="Variant.Text"
                        Class="mt-3">Resend Invitation</MudButton>
         }
         @if (_status?.InvitationState is "Pending" or "Claimed")

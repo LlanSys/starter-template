@@ -75,8 +75,9 @@
                           MaxLength="1000" />
             <MudButton OnClick="PublishAsync"
                        Disabled="@(_busy || string.IsNullOrWhiteSpace(_policyReason))"
-                       Color="Color.Primary"
-                       Class="mt-3">Publish New Version</MudButton>
+                       Color="Color.Success"
+                       Class="mt-3"
+                       Variant="Variant.Filled">Publish New Version</MudButton>
         }
     </MudPaper>
 }

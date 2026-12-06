@@ -1,3 +1,4 @@
+/* Session timeout warning. Colours come from the MudBlazor theme palette, so each product keeps its own colours. */
 .session-lifecycle-host {
     position: fixed;
     inset: 0;
@@ -5,30 +6,27 @@
     display: grid;
     place-items: center;
     padding: 1.5rem;
-    background:
-        radial-gradient(circle at center, rgba(255, 250, 240, 0.42), rgba(23, 51, 34, 0.16)),
-        rgba(23, 51, 34, 0.20);
-    backdrop-filter: blur(2px);
+    background: color-mix(in srgb, var(--mud-palette-primary) 32%, transparent);
+    backdrop-filter: blur(3px);
     pointer-events: auto;
 }
 
 .session-lifecycle-dialog {
-    width: min(27rem, calc(100vw - 2rem));
-}
-
-::deep .session-lifecycle-warning {
-    width: 100%;
+    display: grid;
+    gap: 1.1rem;
+    width: min(26rem, calc(100vw - 3rem));
     padding: 1.5rem;
-    border: 1px solid rgba(35, 72, 49, 0.18);
-    border-radius: 1.25rem;
-    background:
-        linear-gradient(145deg, rgba(255, 250, 240, 0.98) 0%, rgba(249, 243, 232, 0.98) 100%);
-    box-shadow: 0 2rem 5rem rgba(18, 43, 28, 0.28);
-    overflow: hidden;
-    pointer-events: auto;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 0.85rem;
+    background: var(--mud-palette-surface);
+    box-shadow: 0 1.5rem 4rem color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
+    animation: session-lifecycle-in 180ms ease-out both;
 }
 
-::deep .session-lifecycle-header {
+.session-lifecycle-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     min-width: 0;
 }
 
@@ -36,97 +34,118 @@
     display: grid;
     place-items: center;
     flex: 0 0 auto;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 999px;
-    color: #6f4700;
-    background: #ffe3a3;
-    box-shadow: 0 0.75rem 1.5rem rgba(111, 71, 0, 0.16);
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.6rem;
+    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
 }
 
 .session-lifecycle-heading {
     min-width: 0;
-    flex: 1;
 }
 
-::deep .session-lifecycle-title {
-    color: #173322;
-    letter-spacing: -0.01em;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-::deep .session-lifecycle-kicker {
+.session-lifecycle-kicker {
     display: block;
-    color: #6b7a70;
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.68rem;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
-.session-lifecycle-countdown {
-    flex: 0 0 auto;
-    display: grid;
-    justify-items: end;
-    gap: 0.1rem;
-    min-width: 5.75rem;
-    padding: 0.35rem 0.65rem 0.3rem;
-    border: 1px solid rgba(111, 71, 0, 0.18);
-    border-radius: 999px;
-    color: #6f4700;
-    background: rgba(255, 227, 163, 0.72);
-    line-height: 1.1;
+.session-lifecycle-heading h2 {
+    margin: 0.1rem 0 0;
+    color: var(--mud-palette-text-primary);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
 }
 
-.session-lifecycle-countdown small {
-    font-size: 0.64rem;
+.session-lifecycle-countdown {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--mud-palette-warning) 35%, transparent);
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--mud-palette-warning) 9%, var(--mud-palette-surface));
+}
+
+.session-lifecycle-countdown > span {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
 .session-lifecycle-countdown strong {
-    font-size: 0.9rem;
-    font-weight: 800;
+    color: var(--mud-palette-text-primary);
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
 }
 
-::deep .session-lifecycle-copy {
-    color: #526458;
+.session-lifecycle-progress {
+    height: 0.3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--mud-palette-warning) 20%, var(--mud-palette-surface));
+}
+
+.session-lifecycle-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--mud-palette-warning);
+    transition: width 0.9s linear;
+}
+
+.session-lifecycle-copy {
+    margin: 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.875rem;
     line-height: 1.55;
     overflow-wrap: anywhere;
 }
 
-::deep .session-lifecycle-actions {
+.session-lifecycle-actions {
+    display: flex;
     align-items: center;
-}
-
-::deep .session-lifecycle-primary {
-    color: #fffaf0 !important;
-    background: #244a32 !important;
-    box-shadow: 0 0.5rem 1rem rgba(36, 74, 50, 0.18);
+    justify-content: flex-end;
+    gap: 0.5rem;
 }
 
 ::deep .session-lifecycle-secondary {
-    color: #244a32 !important;
+    color: var(--mud-palette-text-secondary) !important;
 }
 
-@media (max-width: 640px) {
-    .session-lifecycle-host {
-        padding: 1rem;
+@keyframes session-lifecycle-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem) scale(0.98);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .session-lifecycle-dialog {
+        animation: none;
     }
 
-    ::deep .session-lifecycle-warning {
+    .session-lifecycle-progress span {
+        transition: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .session-lifecycle-dialog {
         padding: 1.15rem;
     }
 
-    .session-lifecycle-countdown {
-        display: none;
-    }
-
-    ::deep .session-lifecycle-actions {
-        display: grid;
-        gap: 0.5rem;
-    }
-
-    .session-lifecycle-actions ::deep .mud-button-root {
-        width: 100%;
+    .session-lifecycle-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
     }
 }

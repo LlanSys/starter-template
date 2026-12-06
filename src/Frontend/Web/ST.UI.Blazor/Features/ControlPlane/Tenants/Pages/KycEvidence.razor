@@ -67,7 +67,9 @@
                             {
                                 <MudButton OnClick="IssueLinkAsync"
                                            Disabled="_busy"
-                                           Variant="Variant.Outlined">Add Submission Link</MudButton>
+                                           Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Filled.Add">Add Submission Link</MudButton>
                                 <MudButton OnClick="RevokeLinkAsync"
                                            Disabled="_busy"
                                            Color="Color.Error"
@@ -191,7 +193,7 @@
                                       Margin="Margin.Dense" />
                         <MudButton OnClick="@(() => ReviewAsync(true))"
                                    Disabled="@(_busy || string.IsNullOrWhiteSpace(_feedback) || _reviewDocument.SafetyStatus != "Clean")"
-                                   Color="Color.Primary"
+                                   Color="Color.Success"
                                    Variant="Variant.Filled">Accept Document</MudButton>
                         <MudButton OnClick="@(() => ReviewAsync(false))"
                                    Disabled="@(_busy || string.IsNullOrWhiteSpace(_feedback))"
@@ -213,8 +215,9 @@
                         <MudCheckBox @bind-Value="_approvalConfirmed"
                                      Label="I have completed the required KYC review and approve this customer." />
                         <MudButton OnClick="ApproveKycAsync"
-                                   Color="Color.Primary"
-                                   Disabled="@(_busy || !_approvalConfirmed || string.IsNullOrWhiteSpace(_approvalReference))">Approve KYC And Continue Onboarding</MudButton>
+                                   Color="Color.Success"
+                                   Disabled="@(_busy || !_approvalConfirmed || string.IsNullOrWhiteSpace(_approvalReference))"
+                                   Variant="Variant.Filled">Approve KYC And Continue Onboarding</MudButton>
                     </MudPaper>
                 }
             </MudTabPanel>
