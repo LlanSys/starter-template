@@ -21,33 +21,51 @@ public sealed record AppError(ErrorType Type, string Code, string Message, IRead
             validationErrors);
     }
 
-    public static AppError Unexpected() =>
-        new(
+    public static AppError Unexpected()
+    {
+        return new(
             ErrorType.Unexpected,
             ErrorCodes.Unexpected,
             "An unexpected error occurred.");
+    }
 
-    public static AppError NotFound(string message) =>
-        new(
+    public static AppError NotFound(string message)
+    {
+        return new(
             ErrorType.NotFound,
             ErrorCodes.NotFound,
             message);
+    }
 
-    public static AppError Forbidden(string message) =>
-        new(
+    public static AppError Unauthorized(string message)
+    {
+        return new(
+            ErrorType.Unauthorized,
+            ErrorCodes.Unauthorized,
+            message);
+    }
+
+    public static AppError Forbidden(string message)
+    {
+        return new(
             ErrorType.Forbidden,
             ErrorCodes.Forbidden,
             message);
+    }
 
-    public static AppError BusinessRule(string message) =>
-        new(
+    public static AppError BusinessRule(string message)
+    {
+        return new(
             ErrorType.BusinessRule,
             ErrorCodes.BusinessRule,
             message);
+    }
 
-    public static AppError DependencyUnavailable(string message) =>
-        new(
+    public static AppError DependencyUnavailable(string message)
+    {
+        return new(
             ErrorType.DependencyUnavailable,
             ErrorCodes.DependencyUnavailable,
             message);
+    }
 }

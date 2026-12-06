@@ -47,7 +47,7 @@ internal sealed class ForgotPassword(
             {
                 UserId = user.Id,
                 Purpose = "PasswordReset"
-            }), ct).ConfigureAwait(false);
+            }, FromServerFlow: true), ct).ConfigureAwait(false);
 
             if (!otpResponse.IsSuccess)
             {

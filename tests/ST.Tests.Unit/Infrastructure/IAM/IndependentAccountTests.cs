@@ -33,6 +33,7 @@ using NSubstitute;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using ST.Application.Contracts.Interfaces.Common;
 using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using ST.Application.Features.Shared.Notifications.Contracts.Interfaces;
@@ -928,7 +929,8 @@ public sealed class IndependentAccountTests
             Substitute.For<IClaimsService>(),
             Substitute.For<IJwtService>(), cache, fixture.UnitOfWork,
             Substitute.For<ISessionService>(), new HttpContextAccessor(),
-            Options.Create(new JwtSettings()), NullLogger<VerifyEmailOtp>.Instance, TimeProvider.System);
+            Options.Create(new JwtSettings()), NullLogger<VerifyEmailOtp>.Instance,
+            new SignInChallengeFactory(Substitute.For<IJwtService>(), TimeProvider.System), TimeProvider.System);
 
         var response = await handler.Handle(new VerifyEmailOtpCommand(new VerifyEmailOtpRequest
         {
@@ -971,6 +973,133 @@ public sealed class IndependentAccountTests
         Assert.False(response.IsSuccess);
         Assert.DoesNotContain("Exception", response.Message!, StringComparison.Ordinal);
         Assert.Null(await repo.ConsumeAsync(PasskeyChallengeKeys.Assertion(correlation), DateTime.UtcNow, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("garbage")]
+    [InlineData("stale-stamp")]
+    public async Task EmailedLoginCodeNeedsThisUsersSignInChallengeAndIsNotSpentWithout(string challenge)
+    {
+        using var fixture = new Fixture();
+        var user = await AddSignInReadyUserAsync(fixture);
+        var challenges = ChallengeFactory();
+        var token = await ChallengeAsync(fixture, challenges, user, challenge);
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        await cache.SetStringAsync(ST.Application.Utilities.CacheKeys.EmailOtp(user.Id), "stored-code-hash");
+        var handler = new VerifyEmailOtp(fixture.Users, null!,
+            Substitute.For<IClaimsService>(),
+            Substitute.For<IJwtService>(), cache, fixture.UnitOfWork,
+            Substitute.For<ISessionService>(), new HttpContextAccessor(),
+            Options.Create(new JwtSettings()), NullLogger<VerifyEmailOtp>.Instance, challenges, TimeProvider.System);
+
+        var response = await handler.Handle(new VerifyEmailOtpCommand(new VerifyEmailOtpRequest
+        {
+            UserId = user.Id,
+            Code = "123456",
+            Purpose = "Login",
+            ChallengeToken = token
+        }), CancellationToken.None);
+
+        Assert.Equal(ST.SharedKernel.Features.Shared.Common.Enums.ErrorType.Unauthorized, response.Error?.Type);
+        Assert.Equal("stored-code-hash", await cache.GetStringAsync(ST.Application.Utilities.CacheKeys.EmailOtp(user.Id)));
+        Assert.Null(await cache.GetStringAsync(ST.Application.Utilities.CacheKeys.EmailOtpAttempts(user.Id)));
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("garbage")]
+    [InlineData("stale-stamp")]
+    public async Task ALoginCodeIsSentOnlyWithThisUsersSignInChallenge(string challenge)
+    {
+        using var fixture = new Fixture();
+        var user = await AddSignInReadyUserAsync(fixture);
+        var challenges = ChallengeFactory();
+        var token = await ChallengeAsync(fixture, challenges, user, challenge);
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var handler = new SendEmailOtp(fixture.Users, cache, fixture.Publisher, challenges, NullLogger<SendEmailOtp>.Instance, TimeProvider.System);
+
+        var refused = await handler.Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest { UserId = user.Id, Purpose = "Login", ChallengeToken = token }),
+            CancellationToken.None);
+
+        Assert.Equal(ST.SharedKernel.Features.Shared.Common.Enums.ErrorType.Unauthorized, refused.Error?.Type);
+        Assert.Null(await cache.GetStringAsync(ST.Application.Utilities.CacheKeys.EmailOtp(user.Id)));
+
+        var current = await fixture.Users.FindByIdAsync(user.Id);
+        var sent = await handler.Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest
+            {
+                UserId = user.Id,
+                Purpose = "Login",
+                ChallengeToken = (await challenges.CreateAsync(current!)).Data!.Token
+            }),
+            CancellationToken.None);
+
+        Assert.True(sent.IsSuccess, sent.Message);
+        Assert.NotNull(await cache.GetStringAsync(ST.Application.Utilities.CacheKeys.EmailOtp(user.Id)));
+    }
+
+    [Theory]
+    [InlineData("PasswordReset")]
+    [InlineData("EmailConfirmation")]
+    public async Task OtherEmailedCodesAreSentOnlyByTheServersOwnFlows(string purpose)
+    {
+        using var fixture = new Fixture();
+        var user = await AddSignInReadyUserAsync(fixture);
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var handler = new SendEmailOtp(fixture.Users, cache, fixture.Publisher, ChallengeFactory(), NullLogger<SendEmailOtp>.Instance, TimeProvider.System);
+
+        var refused = await handler.Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest { UserId = user.Id, Purpose = purpose }),
+            CancellationToken.None);
+
+        Assert.Equal(ST.SharedKernel.Features.Shared.Common.Enums.ErrorType.Forbidden, refused.Error?.Type);
+        Assert.Null(await cache.GetStringAsync(ST.Application.Utilities.CacheKeys.EmailOtp(user.Id)));
+
+        var sent = await handler.Handle(
+            new SendEmailOtpCommand(new SendEmailOtpRequest { UserId = user.Id, Purpose = purpose }, FromServerFlow: true),
+            CancellationToken.None);
+
+        Assert.True(sent.IsSuccess, sent.Message);
+    }
+
+    private static async Task<AppUser> AddSignInReadyUserAsync(Fixture fixture)
+    {
+        var user = await fixture.AddUserAsync();
+        user.IsActive = true;
+        user.EmailConfirmed = true;
+        Assert.True((await fixture.Users.UpdateAsync(user)).Succeeded);
+        return user;
+    }
+
+    private static SignInChallengeFactory ChallengeFactory()
+    {
+        var settings = new JwtSettings
+        {
+            Secret = "independent-account-challenge-signing-key-0123456789abcdef012345",
+            Issuer = "https://issuer.test",
+            Audience = "https://audience.test"
+        };
+
+        return new SignInChallengeFactory(
+            new JwtService(Options.Create(settings), NullLogger<JwtService>.Instance, TimeProvider.System),
+            TimeProvider.System);
+    }
+
+    private static async Task<string?> ChallengeAsync(Fixture fixture, SignInChallengeFactory challenges, AppUser user, string challenge)
+    {
+        switch (challenge)
+        {
+            case "none":
+                return null;
+            case "garbage":
+                return "not-a-challenge";
+            default:
+                var token = (await challenges.CreateAsync(user)).Data!.Token;
+                Assert.True((await fixture.Users.UpdateSecurityStampAsync(user)).Succeeded);
+                return token;
+        }
     }
 
     private sealed class Fixture : IDisposable

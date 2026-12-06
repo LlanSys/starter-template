@@ -18,7 +18,24 @@ public sealed record VerifyEmailOtpRequest
     public string Code { get; init; } = string.Empty;
 
     public string Purpose { get; init; } = "Login";
-    public bool RememberMe { get; init; }
-    public bool RememberDevice { get; init; }
-    public string? DeviceFingerprint { get; init; }
+
+    /// <summary>For a login code: the temporary token from the sign-in response that asked for a second factor.</summary>
+    [StringLength(4096)]
+    public string? ChallengeToken
+    {
+        get; init;
+    }
+
+    public bool RememberMe
+    {
+        get; init;
+    }
+    public bool RememberDevice
+    {
+        get; init;
+    }
+    public string? DeviceFingerprint
+    {
+        get; init;
+    }
 }

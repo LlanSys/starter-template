@@ -6,6 +6,7 @@ using ST.Application.Utilities;
 using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.Infrastructure.Configuration;
+using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.Infrastructure.Logging;
 using ST.SharedKernel.Features.IAM.Users.Dtos;
 using ST.SharedKernel.Dtos.Common;
@@ -22,6 +23,10 @@ using System.Globalization;
 
 namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
+/// <summary>
+/// Checks an emailed code. A login code is a second factor only: it completes a sign-in only together with the
+/// challenge token the password or external sign-in step issued for the same user.
+/// </summary>
 internal sealed class VerifyEmailOtp(
     UserManager<AppUser> userManager,
     SignInManager<AppUser> signInManager,
@@ -33,6 +38,7 @@ internal sealed class VerifyEmailOtp(
     IHttpContextAccessor httpContextAccessor,
     IOptions<JwtSettings> jwtSettings,
     ILogger<VerifyEmailOtp> logger,
+    SignInChallengeFactory challengeFactory,
     TimeProvider timeProvider) : IRequestHandler<VerifyEmailOtpCommand, AppResponse<VerifyEmailOtpResponse>>
 {
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
@@ -41,21 +47,44 @@ internal sealed class VerifyEmailOtp(
     {
         var req = command.Request;
         var user = await userManager.FindByIdAsync(req.UserId).ConfigureAwait(false);
+
         if (user is null || !user.IsActive || user.IsDeleted)
+        {
             return AppResponses.Failure<VerifyEmailOtpResponse>("Account unavailable.");
+        }
+
         if (string.Equals(req.Purpose, "Login", StringComparison.OrdinalIgnoreCase) && !user.EmailConfirmed)
+        {
             return AppResponses.Failure<VerifyEmailOtpResponse>("Confirm your email before signing in.");
+        }
+
+        if (string.Equals(req.Purpose, "Login", StringComparison.OrdinalIgnoreCase))
+        {
+            var proof = challengeFactory.Validate(user, req.ChallengeToken);
+
+            if (proof is null || !SignInChallengeFactory.IsFirstFactorChallenge(proof, user))
+            {
+                ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
+                return AppResponses.Failure<VerifyEmailOtpResponse>(AppError.Unauthorized("Sign in again before entering your login code."));
+            }
+        }
 
         var attemptKey = CacheKeys.EmailOtpAttempts(user.Id);
         var attemptsStr = await cache.GetStringAsync(attemptKey, ct).ConfigureAwait(false);
         var attempts = int.TryParse(attemptsStr, out var a) ? a : 0;
+
         if (attempts >= 3)
+        {
             return AppResponses.Failure<VerifyEmailOtpResponse>("Too many attempts. Request a new code.");
+        }
 
         var otpKey = CacheKeys.EmailOtp(user.Id);
         var storedHash = await cache.GetStringAsync(otpKey, ct).ConfigureAwait(false);
+
         if (storedHash == null)
+        {
             return AppResponses.Failure<VerifyEmailOtpResponse>("Code expired. Request a new code.");
+        }
 
         var providedHash = HashCode(user.Id, req.Code, req.Purpose);
         var isValid = CryptographicOperations.FixedTimeEquals(
@@ -78,7 +107,12 @@ internal sealed class VerifyEmailOtp(
             {
                 user.EmailConfirmed = true;
                 var confirmation = await userManager.UpdateAsync(user).ConfigureAwait(false);
-                if (!confirmation.Succeeded) return AppResponses.Failure<VerifyEmailOtpResponse>("Email confirmation could not be completed.");
+
+                if (!confirmation.Succeeded)
+                {
+                    return AppResponses.Failure<VerifyEmailOtpResponse>("Email confirmation could not be completed.");
+                }
+
                 ServiceLogDefinitions.LogEmailConfirmedViaOtp(logger, user.Id);
             }
             return AppResponses.Success("Email confirmed",
@@ -136,7 +170,11 @@ internal sealed class VerifyEmailOtp(
             return true;
         }).ConfigureAwait(false);
 
-        if (req.RememberDevice) await signInManager.RememberTwoFactorClientAsync(user).ConfigureAwait(false);
+        if (req.RememberDevice)
+        {
+            await signInManager.RememberTwoFactorClientAsync(user).ConfigureAwait(false);
+        }
+
         await signInManager.SignInAsync(user, req.RememberMe).ConfigureAwait(false);
 
         var roles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
