@@ -24,7 +24,11 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
         admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TestAuthHandler.AuthenticationScheme);
         admin.DefaultRequestHeaders.Add("X-Test-TenantId", tenant.ToString());
         admin.DefaultRequestHeaders.Add("X-Test-Permissions", "users.create,users.edit,users.deactivate");
-        using var anonymous = factory.CreateClient(new() { HandleCookies = false });
+        using var anonymous = factory.CreateClient(new()
+        {
+            HandleCookies = false
+        });
+
         anonymous.DefaultRequestHeaders.Add("X-Tenant-Id", tenant.ToString());
         using var mail = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient();
         mail.BaseAddress = factory.MailpitApi;
@@ -33,6 +37,7 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
         const string password = "InvitedPassword42!";
         using var create = await admin.PostAsJsonAsync("/api/v1/iam/admin/users",
             new CreateAppUserRequest(name, email, "InitialPassword42!", "Neutral", "Account", null, []));
+
         create.EnsureSuccessStatusCode();
         var account = await create.Content.ReadFromJsonAsync<AppResponse<AppUserResponse>>();
         string id = account!.Data!.Id;
@@ -53,7 +58,11 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
         var login = await LoginAsync(anonymous, name, password);
         Assert.True(login.IsAuthenticated);
         Assert.Equal(tenant, login.UserInfo!.TenantId);
-        using var signedIn = factory.CreateClient(new() { HandleCookies = false });
+        using var signedIn = factory.CreateClient(new()
+        {
+            HandleCookies = false
+        });
+
         signedIn.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
         using var current = await signedIn.GetAsync("/api/v1/iam/auth/me");
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
@@ -79,6 +88,7 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
         const string recovered = "RecoveredPassword84!";
         using var reset = await anonymous.PostAsJsonAsync("/api/v1/iam/auth/password/reset",
             new ResetPasswordRequest(email, recovered, null, recovered, resetToken.Data!.TransitionToken));
+
         reset.EnsureSuccessStatusCode();
         Assert.True((await reset.Content.ReadFromJsonAsync<AppResponse<bool>>())!.IsSuccess);
         signedIn.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
@@ -93,28 +103,53 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
         var authenticator = new Totp(Base32Encoding.ToBytes(enrollmentResult.Data!.ManualEntryKey));
         using var enrolled = await signedIn.PostAsJsonAsync("/api/v1/iam/users/totp/verify",
             new VerifyOtpRequest { UserId = id, Code = authenticator.ComputeTotp(), DeviceFingerprint = "certification" });
+
         enrolled.EnsureSuccessStatusCode();
         var enrolledResult = await enrolled.Content.ReadFromJsonAsync<AppResponse<VerifyOtpResponse>>();
         Assert.True(enrolledResult!.IsSuccess, enrolledResult.Message);
         Assert.True(enrolledResult.Data!.IsAuthenticated);
         var mfaLogin = await LoginAsync(anonymous, name, recovered);
         Assert.False(mfaLogin.IsAuthenticated);
+
+        // The authenticator alone, or with someone else's token, never finishes the sign-in.
+        foreach (var challenge in new[] { null, "not-a-challenge", login.Token })
+        {
+            using var refused = await anonymous.PostAsJsonAsync("/api/v1/iam/users/totp/verify",
+                new VerifyOtpRequest { UserId = id, Code = authenticator.ComputeTotp(), DeviceFingerprint = "certification", ChallengeToken = challenge });
+
+            Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        }
+
         using var verifiedMfa = await anonymous.PostAsJsonAsync("/api/v1/iam/users/totp/verify",
             new VerifyOtpRequest { UserId = id, Code = authenticator.ComputeTotp(), DeviceFingerprint = "certification", ChallengeToken = mfaLogin.Token });
+
         verifiedMfa.EnsureSuccessStatusCode();
         var verifiedMfaResult = await verifiedMfa.Content.ReadFromJsonAsync<AppResponse<VerifyOtpResponse>>();
         Assert.True(verifiedMfaResult!.IsSuccess, verifiedMfaResult.Message);
-        login = login with { Token = verifiedMfaResult.Data!.Token, RefreshToken = verifiedMfaResult.Data.RefreshToken };
+        login = login with
+        {
+            Token = verifiedMfaResult.Data!.Token,
+            RefreshToken = verifiedMfaResult.Data.RefreshToken
+        };
+
         using var deactivateContent = JsonContent.Create(new DeactivateUserRequest("Certification"));
         using var disabled = await admin.PatchAsync($"/api/v1/iam/admin/users/{id}/deactivate", deactivateContent);
         disabled.EnsureSuccessStatusCode();
         signedIn.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
         using var disabledSession = await signedIn.GetAsync("/api/v1/iam/auth/me");
         Assert.Equal(HttpStatusCode.Unauthorized, disabledSession.StatusCode);
-        using var disabledLogin = await anonymous.PostAsJsonAsync("/api/v1/iam/auth/login", new { UserName = name, Password = recovered, RememberMe = false, DeviceFingerprint = "certification" });
+        using var disabledLogin = await anonymous.PostAsJsonAsync("/api/v1/iam/auth/login", new
+        {
+            UserName = name,
+            Password = recovered,
+            RememberMe = false,
+            DeviceFingerprint = "certification"
+        });
+
         Assert.False((await disabledLogin.Content.ReadFromJsonAsync<AppResponse<LoginResponse>>())!.IsSuccess);
         using var disabledMfa = await anonymous.PostAsJsonAsync("/api/v1/iam/users/totp/verify",
             new VerifyOtpRequest { UserId = id, Code = authenticator.ComputeTotp() });
+
         Assert.False((await disabledMfa.Content.ReadFromJsonAsync<AppResponse<VerifyOtpResponse>>())!.IsSuccess);
         using var disabledRefresh = await anonymous.PostAsJsonAsync("/api/v1/iam/auth/refresh-token", new RefreshTokenRequest(login.Token, login.RefreshToken));
         Assert.False((await disabledRefresh.Content.ReadFromJsonAsync<AppResponse<RefreshTokenResponse>>())!.IsSuccess);
@@ -123,7 +158,14 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
     private static async Task<LoginResponse> LoginAsync(HttpClient client, string name, string password)
     {
         using var response = await client.PostAsJsonAsync("/api/v1/iam/auth/login",
-            new { UserName = name, Password = password, RememberMe = false, DeviceFingerprint = "certification" });
+            new
+            {
+                UserName = name,
+                Password = password,
+                RememberMe = false,
+                DeviceFingerprint = "certification"
+            });
+
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<AppResponse<LoginResponse>>();
         Assert.True(result!.IsSuccess, result.Message);
@@ -136,6 +178,7 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
         var message = summary!.RootElement.GetProperty("messages").EnumerateArray().Single(message =>
             message.GetProperty("Subject").GetString() == subject && message.GetProperty("To").EnumerateArray()
                 .Any(recipient => recipient.GetProperty("Address").GetString() == email));
+
         using var content = await client.GetFromJsonAsync<JsonDocument>("/api/v1/message/" + message.GetProperty("ID").GetString());
         return content!.RootElement.GetProperty("HTML").GetString()!;
     }

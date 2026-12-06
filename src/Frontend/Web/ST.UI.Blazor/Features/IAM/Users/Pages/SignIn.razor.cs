@@ -437,7 +437,7 @@ public partial class SignIn
 
             if (response.Data.Requires2FA)
             {
-                Navigation.NavigateTo($"/iam/verify-2fa?userId={Uri.EscapeDataString(response.Data.UserId)}");
+                Navigation.NavigateTo("/iam/verify-2fa");
                 return;
             }
 
@@ -534,7 +534,7 @@ public partial class SignIn
 
             if (response.Data.Requires2FA)
             {
-                Navigation.NavigateTo($"/iam/verify-2fa?userId={Uri.EscapeDataString(response.Data.UserId)}");
+                Navigation.NavigateTo("/iam/verify-2fa");
                 return;
             }
 

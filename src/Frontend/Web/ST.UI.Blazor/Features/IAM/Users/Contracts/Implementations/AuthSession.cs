@@ -42,6 +42,8 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
     }
     private string? _pendingTwoFactorToken;
 
+    public bool HasPendingTwoFactorChallenge => !string.IsNullOrEmpty(PendingTwoFactorUserId) && !string.IsNullOrEmpty(_pendingTwoFactorToken);
+
     public string? LastError
     {
         get; private set;
