@@ -99,16 +99,16 @@ internal sealed class BackendApiClient(
             catch (HttpRequestException ex)
             {
                 BackendApiLogDefinitions.LogRequestFailed(logger, method.Method, endpoint, ex);
-                return AppResponses.Failure<T>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
+                return ServiceFailure<T>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
             }
             catch (TaskCanceledException ex)
             {
                 BackendApiLogDefinitions.LogRequestTimedOut(logger, method.Method, endpoint, ex);
-                return AppResponses.Failure<T>(timeoutMessage ?? "The backend service timed out. Please try again.");
+                return ServiceFailure<T>(timeoutMessage ?? "The backend service timed out. Please try again.");
             }
         }
 
-        return AppResponses.Failure<T>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
+        return ServiceFailure<T>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
     }
 
     public async Task<AppResponse<T>> SendMultipartAsync<T>(
@@ -158,12 +158,12 @@ internal sealed class BackendApiClient(
         catch (HttpRequestException ex)
         {
             BackendApiLogDefinitions.LogRequestFailed(logger, HttpMethod.Post.Method, endpoint, ex);
-            return AppResponses.Failure<T>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
+            return ServiceFailure<T>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
         }
         catch (TaskCanceledException ex)
         {
             BackendApiLogDefinitions.LogRequestTimedOut(logger, HttpMethod.Post.Method, endpoint, ex);
-            return AppResponses.Failure<T>(timeoutMessage ?? "The backend service timed out. Please try again.");
+            return ServiceFailure<T>(timeoutMessage ?? "The backend service timed out. Please try again.");
         }
     }
 
@@ -228,13 +228,21 @@ internal sealed class BackendApiClient(
         catch (HttpRequestException ex)
         {
             BackendApiLogDefinitions.LogRequestFailed(logger, HttpMethod.Get.Method, endpoint, ex);
-            return AppResponses.Failure<FileContentResponse>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
+            return ServiceFailure<FileContentResponse>(unavailableMessage ?? "The backend service is unavailable. Please try again.");
         }
         catch (TaskCanceledException ex)
         {
             BackendApiLogDefinitions.LogRequestTimedOut(logger, HttpMethod.Get.Method, endpoint, ex);
-            return AppResponses.Failure<FileContentResponse>(timeoutMessage ?? "The backend service timed out. Please try again.");
+            return ServiceFailure<FileContentResponse>(timeoutMessage ?? "The backend service timed out. Please try again.");
         }
+    }
+
+    private static AppResponse<T> ServiceFailure<T>(string message)
+    {
+        return AppResponses.Failure<T>(AppError.DependencyUnavailable(message)) with
+        {
+            Message = message
+        };
     }
 
     private static HttpRequestMessage CreateRequest(HttpMethod method, string endpoint, object? request)
@@ -276,6 +284,7 @@ internal sealed class BackendApiClient(
         {
             HttpStatusCode.Unauthorized => AppResponses.Failure<T>(new AppError(ErrorType.Unauthorized, "UNAUTHORIZED", message)),
             HttpStatusCode.Forbidden => AppResponses.Failure<T>(AppError.Forbidden(message)),
+            HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError => ServiceFailure<T>(message),
             _ => AppResponses.Failure<T>(message)
         };
     }
