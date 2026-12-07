@@ -67,8 +67,7 @@
                               MaxLength="500"
                               Disabled="_busy" />
                 <div class="d-flex justify-end gap-2 mt-2">
-                    <MudButton Size="Size.Small"
-                               OnClick="@(() => { _selected = null; _reason = string.Empty; })">Cancel</MudButton>
+                    <CancelButton OnClick="@(() => { _selected = null; _reason = string.Empty; })" />
                     <MudButton Size="Size.Small"
                                Variant="Variant.Filled"
                                Color="Color.Error"
@@ -80,6 +79,6 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+        <CancelButton Text="Close" OnClick="@(() => MudDialog.Close())" />
     </DialogActions>
 </MudDialog>

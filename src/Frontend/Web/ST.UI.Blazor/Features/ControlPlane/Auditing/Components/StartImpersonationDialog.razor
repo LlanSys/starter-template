@@ -37,8 +37,7 @@
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel"
-                   Disabled="@_isSubmitting">Cancel</MudButton>
+        <CancelButton OnClick="Cancel" Disabled="@_isSubmitting" />
         <MudButton Color="Color.Success"
                    Variant="Variant.Filled"
                    OnClick="SubmitAsync"

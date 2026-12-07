@@ -15,19 +15,21 @@
               Class="my-3"
               Severity="Severity.Info">@_message</MudAlert>
 }
-<MudTable Items="_steps"
-          Dense="true"
-          Elevation="0"
-          Class="mb-4">
-    <HeaderContent>
-        <MudTh>Step</MudTh>
-        <MudTh>Status</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd>@context.Name</MudTd>
-        <MudTd>@context.Status</MudTd>
-    </RowTemplate>
-</MudTable>
+<div class="st-table-scroll mb-4" style="--st-table-min-width: 0">
+    <MudTable Items="_steps"
+              Dense="true"
+              Elevation="0"
+              Breakpoint="Breakpoint.None">
+        <HeaderContent>
+            <MudTh>Step</MudTh>
+            <MudTh>Status</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.Status</MudTd>
+        </RowTemplate>
+    </MudTable>
+</div>
 @if (_tenant?.Status == "Active" && _tenant.KycApprovedAt.HasValue && _tenant.Identifier is not ("default" or "vendor-demo"))
 {
     <MudPaper Outlined="true"

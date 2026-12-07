@@ -108,9 +108,7 @@
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel"
-                   Disabled="_saving"
-                   Size="Size.Small">Cancel</MudButton>
+        <CancelButton OnClick="Cancel" Disabled="_saving" />
         <MudButton OnClick="SaveAsync"
                    Disabled="@(_saving || (_staff && _keys.Count == 0))"
                    Color="Color.Success"

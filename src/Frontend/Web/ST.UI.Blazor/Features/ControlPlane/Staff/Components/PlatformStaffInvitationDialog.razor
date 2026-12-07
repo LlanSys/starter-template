@@ -17,9 +17,7 @@
                       MaxLength="500" />
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel"
-                   Disabled="_busy"
-                   Size="Size.Small">Cancel</MudButton>
+        <CancelButton OnClick="Cancel" Disabled="_busy" />
         <MudButton OnClick="SendAsync"
                    Disabled="_busy"
                    Color="Color.Success"

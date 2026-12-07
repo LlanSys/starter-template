@@ -68,7 +68,7 @@
 
             </MudGrid>
             <div class="d-flex justify-end gap-2 mt-3">
-                <MudButton OnClick="@(() => _editing = false)">Cancel</MudButton>
+                <CancelButton OnClick="@(() => _editing = false)" />
                 <MudButton OnClick="SaveAsync"
                            Disabled="_busy"
                            Color="Color.Success"

@@ -34,35 +34,38 @@
         <MudAlert Severity="Severity.Error"
                   Dense="true">@_message</MudAlert>
     }
-    <MudTable T="KycCaseSummaryResponse"
-              @ref="_table"
-              ServerData="LoadAsync"
-              RowsPerPage="Presentation.PageSize"
-              Dense="true"
-              Elevation="0"
-              HorizontalScrollbar="true">
-        <HeaderContent>
-            <MudTh>Workspace</MudTh>
-            <MudTh>KYC</MudTh>
-            <MudTh Class="st-actions-column">Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Workspace">@context.DisplayName</MudTd>
-            <MudTd DataLabel="KYC">@(context.KycApprovedAt.HasValue ? "Approved" : "Awaiting review")</MudTd>
-            <MudTd DataLabel="Actions"
-                   Class="st-actions-column">
-                <TableRowActions CanEdit="false"
-                                 CanDelete="false"
-                                 OnView="@(() => Navigation.NavigateTo($"/control-panel/tenants/{context.Id}/kyc"))" />
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText>No KYC cases.</MudText>
-        </NoRecordsContent>
-        <PagerContent>
-            <MudTablePager PageSizeOptions="@(new[] {  50 }  )" />
-        </PagerContent>
-    </MudTable>
+    <div class="st-table-scroll" style="--st-table-min-width: 0">
+        <MudTable T="KycCaseSummaryResponse"
+                  @ref="_table"
+                  ServerData="LoadAsync"
+                  RowsPerPage="Presentation.PageSize"
+                  Dense="true"
+                  Elevation="0"
+                  HorizontalScrollbar="true"
+                  Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>Workspace</MudTh>
+                <MudTh>KYC</MudTh>
+                <MudTh Class="st-actions-column">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Workspace">@context.DisplayName</MudTd>
+                <MudTd DataLabel="KYC">@(context.KycApprovedAt.HasValue ? "Approved" : "Awaiting review")</MudTd>
+                <MudTd DataLabel="Actions"
+                       Class="st-actions-column">
+                    <TableRowActions CanEdit="false"
+                                     CanDelete="false"
+                                     OnView="@(() => Navigation.NavigateTo($"/control-panel/tenants/{context.Id}/kyc"))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>No KYC cases.</MudText>
+            </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="@(new[] {  50 }  )" />
+            </PagerContent>
+        </MudTable>
+    </div>
 </MudPaper>
 @code {
     [Parameter] public bool Embedded { get; set; }

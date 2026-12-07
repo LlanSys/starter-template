@@ -1,0 +1,17 @@
+@* The one Cancel/Close button: outlined with a cross, so it sits beside a solid Save without competing with it. *@
+<MudButton Variant="Variant.Outlined"
+           Color="Color.Primary"
+           StartIcon="@Icons.Material.Filled.Close"
+           Disabled="Disabled"
+           OnClick="OnClick">@Text</MudButton>
+
+@code {
+    [Parameter]
+    public string Text { get; set; } = "Cancel";
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+}

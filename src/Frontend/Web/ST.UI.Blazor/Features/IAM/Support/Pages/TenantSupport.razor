@@ -52,8 +52,7 @@
                            Variant="Variant.Filled"
                            Size="Size.Small"
                            Disabled="_busy">Approve</MudButton>
-                <MudButton OnClick="@(() => _selected = null)"
-                           Size="Size.Small">Cancel</MudButton>
+                <CancelButton OnClick="@(() => _selected = null)" />
             </MudPaper>
         }
         <div class="st-table-scroll">
