@@ -1775,6 +1775,10 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.PostgreSql
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<string>("CustomerReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("DatabaseConnectionString")
                         .HasColumnType("text");
 

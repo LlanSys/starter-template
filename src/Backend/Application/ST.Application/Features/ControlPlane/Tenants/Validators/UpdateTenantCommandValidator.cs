@@ -23,6 +23,8 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
             .EmailAddress().WithMessage("Contact Email must be a valid email address.")
             .When(v => !string.IsNullOrEmpty(v.Request.ContactEmail));
 
+        RuleFor(v => v.Request.CustomerReference).CustomerReference();
+
         RuleFor(v => v.Request.MaxUsers)
             .GreaterThanOrEqualTo(0).WithMessage("Max Users must be a non-negative number.");
 

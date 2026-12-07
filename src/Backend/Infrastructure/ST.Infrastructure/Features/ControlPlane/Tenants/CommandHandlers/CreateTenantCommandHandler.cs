@@ -100,6 +100,8 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
             CreatedBy = _actorProvider.ActorId,
         };
 
+        tenant.SetCustomerReference(req.CustomerReference);
+
         await _unitOfWork.Tenants.CreateAsync(tenant, cancellationToken).ConfigureAwait(false);
         if (req.InitialAdministrator is { SendInvitation: true } administrator)
         {
@@ -119,6 +121,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
             DisplayName = tenant.DisplayName,
             HostName = tenant.HostName,
             ContactEmail = tenant.ContactEmail,
+            CustomerReference = tenant.CustomerReference,
             MaxUsers = tenant.MaxUsers,
             SubscriptionTier = tenant.SubscriptionTier.ToDisplayString(),
             Status = tenant.Status.ToDisplayString(),

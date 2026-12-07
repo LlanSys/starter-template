@@ -11,6 +11,7 @@ internal class TenantConfiguration : IEntityTypeConfiguration<Tenant>
     {
         builder.ToTable("Tenants");
         builder.Property(x => x.AdministratorUserId).HasMaxLength(128);
+        builder.Property(x => x.CustomerReference).HasMaxLength(64);
         builder.Property(x => x.ClientOrigin).HasMaxLength(2048);
         builder.Property(x => x.DedicatedFrontendOrigin).HasMaxLength(512);
         builder.Ignore(x => x.EffectiveClientOrigin);

@@ -26,6 +26,14 @@ public class Tenant : IAuditable, IHasDomainEvents
     {
         get; set;
     }
+    /// <summary>
+    /// The vendor's number for the customer that owns this workspace, the same in every product the customer uses.
+    /// It is a label for matching records and never grants access. One customer may own several workspaces.
+    /// </summary>
+    public string? CustomerReference
+    {
+        get; private set;
+    }
     public string? ClientOrigin
     {
         get; set;
@@ -115,6 +123,18 @@ public class Tenant : IAuditable, IHasDomainEvents
     public bool IsCustomerWorkspace => !IsDemo && Id != PlatformTenantId;
     public bool CanProvision => !IsCustomerWorkspace || KycApprovedAt.HasValue;
     public bool CanInviteAdministrator => IsCustomerWorkspace && KycApprovedAt.HasValue && Status == TenantStatus.Active;
+
+    public void SetCustomerReference(string? reference)
+    {
+        var normalized = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim().ToUpperInvariant();
+
+        if (normalized is not null && !IsCustomerWorkspace)
+        {
+            throw new InvalidOperationException("Only customer workspaces can have a customer reference.");
+        }
+
+        CustomerReference = normalized;
+    }
 
     public void Approve(string actorId, DateTimeOffset now, string? evidenceReference)
     {
