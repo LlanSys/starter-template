@@ -74,9 +74,21 @@ public class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCommand, A
             return AppResponses.Failure<TenantResponse>("Invalid Subscription Tier.");
         }
 
+        if (tenant.IsCustomerWorkspace && request.Request.CustomerReference is { } reference && string.IsNullOrWhiteSpace(reference))
+        {
+            return AppResponses.Failure<TenantResponse>("A customer workspace must have a customer reference.");
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Request.CustomerReference) && !tenant.IsCustomerWorkspace)
         {
             return AppResponses.Failure<TenantResponse>("Only customer workspaces can have a customer reference.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Request.CustomerReference)
+            && !string.Equals(request.Request.CustomerReference.Trim(), tenant.CustomerReference, StringComparison.OrdinalIgnoreCase)
+            && await CustomerReferenceCheck.FindProblemAsync(_unitOfWork, request.Request.CustomerReference, cancellationToken).ConfigureAwait(false) is { } problem)
+        {
+            return AppResponses.Failure<TenantResponse>(problem);
         }
 
         tenant.DisplayName = request.Request.DisplayName;
@@ -85,7 +97,7 @@ public class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCommand, A
         tenant.MaxUsers = request.Request.MaxUsers;
         tenant.SubscriptionTier = parsedTier;
 
-        if (request.Request.CustomerReference is not null)
+        if (!string.IsNullOrWhiteSpace(request.Request.CustomerReference))
         {
             tenant.SetCustomerReference(request.Request.CustomerReference);
         }

@@ -61,6 +61,7 @@
     ".github/workflows/template-fork-check.yml",
     "scripts/test-database-provider-selection.ps1",
     "ops/azure/main.json",
+    "docs/development/product-codes.md",
     "docs/development/downstream-release-acceptance-2026-11-20.md",
     "docs/development/enterprise-gap-closure-2026-11-14.md",
     "docs/development/frontend-host-routing-verification-2026-11-15.md",

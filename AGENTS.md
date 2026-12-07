@@ -28,7 +28,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Repo: `LlanSys/starter-template`
 - Product: StarterTemplate
 - Root namespace prefix: `ST`
-- Rename a clone with `scripts/rename-template.ps1 -NewName <Name> -NamespacePrefix <XX> -DatabaseProvider <SqlServer|PostgreSql|Both> -ResetGitHistory` before anything else, including its first run, commit or deployment. The script keeps only the chosen database provider and replaces the template's git history with a fresh repository. See docs/development/renaming-the-template.md.
+- Rename a clone with `scripts/rename-template.ps1 -NewName <Name> -NamespacePrefix <XX> -ProductNumber <N> -DatabaseProvider <SqlServer|PostgreSql|Both> -ResetGitHistory` before anything else, including its first run, commit or deployment. The script keeps only the chosen database provider and replaces the template's git history with a fresh repository. See docs/development/renaming-the-template.md.
 - After protected data has been issued, `DataProtection:ApplicationName` is immutable without an explicit migration or security reset.
 - Target framework: `.NET 10`
 - Architecture: modular monolith with Clean Architecture boundaries and bounded-context feature folders.
@@ -228,7 +228,7 @@ Keep these files short and aligned with this file. Do not let them become indepe
 - New module assignments with application-generated identifiers must be explicitly added through the ControlPlane Unit of Work repository; do not rely on EF attaching them through an already tracked tenant navigation collection.
 
 - Control Panel is a permission-filtered navigation tile hub; its destination listings keep the shared table-card composition. Preserve former ?tab= bookmarks through redirects. Dashboard metrics come from authorized API data, exclude platform/Demo workspaces from customer counts and never imply unsupported lifecycle states. Sidebar order is Dashboard, workspace modules and Control Panel, with Admin Center at the bottom. Demo is a permission-protected Control Panel tool; retired overview/sample pages stay out of product navigation.
-- `Tenant.CustomerReference` is an optional vendor-owned label that matches one customer across separate products. It is not unique and never resolves a tenant or grants authority; keep it out of tenant-facing and public responses.
+- `Tenant.CustomerReference` is a vendor-owned label that matches one customer across separate products. Every customer workspace has one (`CustomerReferenceFormat`, numbered from the `CustomerNumbers` sequence for new customers); Platform and Demo have none. It is not unique and never resolves a tenant or grants authority; keep it out of tenant-facing and public responses.
 - Payments is a distinct module entitlement. Disabling or retiring a module must deny its APIs as well as hide navigation. Retire retains data and is terminal; Core/IAM are essential.
 
 Ordinary people administration and credential entry require Human account kind; internal support/Demo proxies stay in their dedicated workflows. Interactive permission projection must preserve explicit supported platform grants independently of tenant-module unavailability.

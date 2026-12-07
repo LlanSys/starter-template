@@ -3,6 +3,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using ST.Application.Features.ControlPlane.Tenants.Commands;
+using ST.Domain.Features.ControlPlane.Tenants;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
 using ST.SharedKernel.Dtos.Common;
 using ST.Domain.Features.ControlPlane.Contracts;
@@ -80,6 +81,12 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
             return AppResponses.Failure<TenantResponse>("Invalid Subscription Tier.");
         }
 
+        if (!string.IsNullOrWhiteSpace(req.CustomerReference)
+            && await CustomerReferenceCheck.FindProblemAsync(_unitOfWork, req.CustomerReference, cancellationToken).ConfigureAwait(false) is { } problem)
+        {
+            return AppResponses.Failure<TenantResponse>(problem);
+        }
+
         var now = _timeProvider.GetUtcNow();
         var tenant = new Tenant
         {
@@ -100,7 +107,9 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
             CreatedBy = _actorProvider.ActorId,
         };
 
-        tenant.SetCustomerReference(req.CustomerReference);
+        tenant.SetCustomerReference(string.IsNullOrWhiteSpace(req.CustomerReference)
+            ? CustomerReferenceFormat.Create(now, await _unitOfWork.Tenants.NextCustomerNumberAsync(cancellationToken).ConfigureAwait(false))
+            : req.CustomerReference);
 
         await _unitOfWork.Tenants.CreateAsync(tenant, cancellationToken).ConfigureAwait(false);
         if (req.InitialAdministrator is { SendInvitation: true } administrator)

@@ -7,13 +7,13 @@ Clone from GitHub rather than copying a local StarterTemplate folder. A copy can
 ```powershell
 git clone https://github.com/LlanSys/starter-template.git E:\Repos\InsurHub
 cd E:\Repos\InsurHub
-.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
-.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -DatabaseProvider PostgreSql -ResetGitHistory
+.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
+.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory
 git remote add origin <new-remote-url>
 git push -u origin main
 ```
 
-This produces project and namespace names such as `IH.Domain`, `IH.Application`, and `IH.Api`. `NewName` is the product identity. `NamespacePrefix` is the short technical prefix. It is required so the script never guesses an acronym incorrectly.
+This produces project and namespace names such as `IH.Domain`, `IH.Application`, and `IH.Api`. `NewName` is the product identity. `NamespacePrefix` is the short technical prefix. It is required so the script never guesses an acronym incorrectly. `ProductNumber` is the next free number in the [product list](product-codes.md), where you also add the new product. Prefix and number together form the product code at the start of customer references (`IH04-26-00042-27`).
 
 `-DatabaseProvider` is required:
 

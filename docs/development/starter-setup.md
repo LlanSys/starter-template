@@ -13,8 +13,8 @@ Clone StarterTemplate from GitHub (not a copy of a local working folder) into th
 ```powershell
 git clone https://github.com/LlanSys/starter-template.git E:\Repos\MyApplication
 cd E:\Repos\MyApplication
-.\scripts\rename-template.ps1 -NewName MyApplication -NamespacePrefix MA -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
-.\scripts\rename-template.ps1 -NewName MyApplication -NamespacePrefix MA -DatabaseProvider PostgreSql -ResetGitHistory
+.\scripts\rename-template.ps1 -NewName MyApplication -NamespacePrefix MA -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
+.\scripts\rename-template.ps1 -NewName MyApplication -NamespacePrefix MA -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory
 git remote add origin <new-remote-url>
 git push -u origin main
 ```

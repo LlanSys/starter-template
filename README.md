@@ -26,8 +26,8 @@ Clone the template from GitHub, then rename it before doing anything else in the
 ```powershell
 git clone https://github.com/LlanSys/starter-template.git E:\Repos\InsurHub
 cd E:\Repos\InsurHub
-.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
-.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -DatabaseProvider PostgreSql -ResetGitHistory
+.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
+.\scripts\rename-template.ps1 -NewName InsurHub -NamespacePrefix IH -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory
 git remote add origin <new-remote-url>
 git push -u origin main
 ```

@@ -8,6 +8,11 @@ param(
     [ValidatePattern('^[A-Z][A-Z0-9]*$')]
     [string]$NamespacePrefix,
 
+    # The next free number in docs/development/product-codes.md. Never reuse one.
+    [Parameter(Mandatory)]
+    [ValidateRange(1, 99)]
+    [int]$ProductNumber,
+
     # SqlServer or PostgreSql removes the other provider completely; Both keeps the dual-provider setup.
     [Parameter(Mandatory)]
     [ValidateSet('SqlServer', 'PostgreSql', 'Both')]
@@ -85,6 +90,17 @@ if ($ResetGitHistory) {
 
 # --- Database provider (runs while project paths still carry the template prefix). ---
 & (Join-Path $PSScriptRoot 'select-database-provider.ps1') -Provider $DatabaseProvider -Confirm:$false -WhatIf:$WhatIfPreference
+
+# --- Product number (runs while project paths still carry the template prefix). ---
+$productIdentityFile = Join-Path $repoRoot "src/Backend/Domain/$currentPrefix.Domain/Shared/ProductIdentity.cs"
+$productIdentity = [System.IO.File]::ReadAllText($productIdentityFile)
+if ($productIdentity -cnotmatch 'const int ProductNumber = \d+;') {
+    throw 'ProductIdentity.cs must declare ProductNumber before renaming.'
+}
+$updatedIdentity = $productIdentity -creplace 'const int ProductNumber = \d+;', "const int ProductNumber = $ProductNumber;"
+if ($updatedIdentity -cne $productIdentity -and $PSCmdlet.ShouldProcess($productIdentityFile, "Set product number $ProductNumber")) {
+    [System.IO.File]::WriteAllText($productIdentityFile, $updatedIdentity, [System.Text.UTF8Encoding]::new($false))
+}
 
 # --- Identity rename. ---
 $excludedFiles = @(

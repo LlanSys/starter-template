@@ -22,6 +22,8 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.SqlServer
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("CustomerNumbers");
+
             modelBuilder.Entity("ST.Domain.Features.ControlPlane.Auditing.Entities.ImpersonationRecord", b =>
                 {
                     b.Property<Guid>("Id")
