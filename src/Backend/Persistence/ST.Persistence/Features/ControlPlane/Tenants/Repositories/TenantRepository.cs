@@ -7,9 +7,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ST.Persistence.Features.ControlPlane.Tenants.Repositories;
 
-public class TenantRepository : Repository<Tenant>, ITenantRepository
+public class TenantRepository(ControlPlaneDBContext context) : Repository<Tenant>(context), ITenantRepository
 {
-    public TenantRepository(ControlPlaneDBContext context) : base(context)
+    private readonly ControlPlaneDBContext _context = context;
+
+    public async Task<long> NextCustomerNumberAsync(CancellationToken cancellationToken)
     {
+        var sql = string.Empty;
+
+        // <db:SqlServer>
+        if (_context.Database.IsSqlServer())
+        {
+            sql = "SELECT NEXT VALUE FOR [CustomerNumbers] AS [Value]";
+        }
+        // </db:SqlServer>
+        // <db:PostgreSql>
+        if (_context.Database.IsNpgsql())
+        {
+            sql = "SELECT nextval('\"CustomerNumbers\"') AS \"Value\"";
+        }
+        // </db:PostgreSql>
+
+        var numbers = await _context.Database.SqlQueryRaw<long>(sql).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return numbers.Single();
     }
 }

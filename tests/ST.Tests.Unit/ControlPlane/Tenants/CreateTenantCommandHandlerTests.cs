@@ -32,6 +32,7 @@ public sealed class CreateTenantCommandHandlerTests
     public CreateTenantCommandHandlerTests()
     {
         _unitOfWork = Substitute.For<IControlPlaneUnitOfWork>();
+        _unitOfWork.Tenants.NextCustomerNumberAsync(Arg.Any<CancellationToken>()).Returns(1);
         _provisioner = Substitute.For<IStampProvisioner>();
         _logger = Substitute.For<ILogger<CreateTenantCommandHandler>>();
         _encryptionService = Substitute.For<IEncryptionService>();

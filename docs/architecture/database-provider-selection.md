@@ -18,8 +18,8 @@ Choose `Both` only when the product itself must run on either database, for exam
 ## Usage
 
 ```powershell
-.\scripts\rename-template.ps1 -NewName MyApp -NamespacePrefix MA -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
-.\scripts\rename-template.ps1 -NewName MyApp -NamespacePrefix MA -DatabaseProvider PostgreSql -ResetGitHistory
+.\scripts\rename-template.ps1 -NewName MyApp -NamespacePrefix MA -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory -WhatIf
+.\scripts\rename-template.ps1 -NewName MyApp -NamespacePrefix MA -ProductNumber 4 -DatabaseProvider PostgreSql -ResetGitHistory
 ```
 
 | Parameter | Effect |

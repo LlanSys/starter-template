@@ -6,7 +6,7 @@ public class UpdateTenantRequest
     public required string HostName { get; set; }
     public string? ContactEmail { get; set; }
 
-    /// <summary>Null keeps the current reference; an empty value clears it.</summary>
+    /// <summary>Null keeps the current reference. A customer workspace cannot clear it.</summary>
     public string? CustomerReference { get; set; }
 
     public int MaxUsers { get; set; }

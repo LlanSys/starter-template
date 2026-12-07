@@ -22,6 +22,8 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.PostgreSql
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("CustomerNumbers");
+
             modelBuilder.Entity("ST.Domain.Features.ControlPlane.Auditing.Entities.ImpersonationRecord", b =>
                 {
                     b.Property<Guid>("Id")
