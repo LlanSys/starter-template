@@ -9,28 +9,30 @@
             <MudAlert Severity="Severity.Warning"
                       Dense="true">@_message</MudAlert>
         }
-        <MudTable Items="_history"
-                  T="DashboardTaskHistoryResponse"
-                  Dense="true"
-                  Elevation="0"
-                  Loading="_loading">
-            <HeaderContent>
-                <MudTh>Action</MudTh>
-                <MudTh>Changed By</MudTh>
-                <MudTh>Assignment</MudTh>
-                <MudTh>When (@Presentation.TimeZoneLabel)</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Action">@context.Action</MudTd>
-                <MudTd DataLabel="Changed By">@context.ActorName</MudTd>
-                <MudTd DataLabel="Assignment">@(context.PreviousAssigneeName ?? "Unassigned") → @(context.AssigneeName ?? "Unassigned")</MudTd>
-                <MudTd DataLabel="When">@Presentation.Format(context.CreatedAt)</MudTd>
-            </RowTemplate>
-            <NoRecordsContent>No assignment changes recorded.</NoRecordsContent>
-        </MudTable>
+        <div class="st-table-scroll" style="--st-table-min-width: 0">
+            <MudTable Items="_history"
+                      T="DashboardTaskHistoryResponse"
+                      Dense="true"
+                      Elevation="0"
+                      Loading="_loading"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Action</MudTh>
+                    <MudTh>Changed By</MudTh>
+                    <MudTh>Assignment</MudTh>
+                    <MudTh>When (@Presentation.TimeZoneLabel)</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Action">@context.Action</MudTd>
+                    <MudTd DataLabel="Changed By">@context.ActorName</MudTd>
+                    <MudTd DataLabel="Assignment">@(context.PreviousAssigneeName ?? "Unassigned") → @(context.AssigneeName ?? "Unassigned")</MudTd>
+                    <MudTd DataLabel="When">@Presentation.Format(context.CreatedAt)</MudTd>
+                </RowTemplate>
+                <NoRecordsContent>No assignment changes recorded.</NoRecordsContent>
+            </MudTable>
+        </div>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Close"
-                   Size="Size.Small">Close</MudButton>
+        <CancelButton Text="Close" OnClick="Close" />
     </DialogActions>
 </MudDialog>

@@ -80,61 +80,62 @@
         </MudExpansionPanel>
     </MudExpansionPanels>
 }
-<MudTable Items="_grants"
-          Dense="true"
-          Hover="true"
-          Elevation="0"
-          Class="mt-4"
-          Breakpoint="Breakpoint.None">
-    <HeaderContent>
-        <MudTh>Workspace</MudTh>
-        <MudTh>Reason</MudTh>
-        <MudTh>Access</MudTh>
-        <MudTh>Status</MudTh>
-        <MudTh>Expires</MudTh>
-        <MudTh Class="st-actions-column">Actions</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd>@(_tenants.FirstOrDefault(x => x.Id == context.TenantId)?.DisplayName ?? context.TenantId.ToString())</MudTd>
-        <MudTd>@context.Reason</MudTd>
-        <MudTd>@(context.ReadOnly ? "Read-only" : "Scoped writes")</MudTd>
-        <MudTd>@context.Status</MudTd>
-        <MudTd>@Presentation.Format(context.ExpiresAt)</MudTd>
-        <MudTd DataLabel="Actions"
-               Class="st-actions-column">
-            <div class="table-actions fixed-support-actions">
-                <MudTooltip Text="Activity">
-                    <MudIconButton Class="table-action-button"
-                                   Icon="@Icons.Material.Filled.History"
-                                   OnClick="@(() => _auditFor = context.Id)"
-                                   Size="Size.Small"
-                                   aria-label="Support activity" />
-                </MudTooltip>
-                <MudTooltip Text="Enter Support Session">
-                    <MudIconButton Class="table-action-button"
-                                   Icon="@Icons.Material.Filled.Login"
-                                   OnClick="@(() => EnterAsync(context))"
-                                   Disabled="@(_busy || !AuthSession.HasPermission(PlatformPermissions.ManageSupport) || context.Status != "Approved" || context.ExpiresAt <= Clock.GetUtcNow())"
-                                   Size="Size.Small"
-                                   aria-label="Enter Support Session" />
-                </MudTooltip>
-                <MudTooltip Text="Revoke">
-                    <MudIconButton Class="table-action-button"
-                                   Icon="@Icons.Material.Filled.Block"
-                                   OnClick="@(() => RevokeAsync(context))"
-                                   Disabled="@(_busy || !AuthSession.HasPermission(PlatformPermissions.ManageSupport) || context.Status is not ("Pending" or "Approved"))"
-                                   Size="Size.Small"
-                                   aria-label="Revoke Support"
-                                   Color="Color.Error" />
-                </MudTooltip>
-            </div>
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>No support requests.</NoRecordsContent>
-    <PagerContent>
-        <MudTablePager />
-    </PagerContent>
-</MudTable>
+<div class="st-table-scroll mt-4">
+    <MudTable Items="_grants"
+              Dense="true"
+              Hover="true"
+              Elevation="0"
+              Breakpoint="Breakpoint.None">
+        <HeaderContent>
+            <MudTh>Workspace</MudTh>
+            <MudTh>Reason</MudTh>
+            <MudTh>Access</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Expires</MudTh>
+            <MudTh Class="st-actions-column">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@(_tenants.FirstOrDefault(x => x.Id == context.TenantId)?.DisplayName ?? context.TenantId.ToString())</MudTd>
+            <MudTd>@context.Reason</MudTd>
+            <MudTd>@(context.ReadOnly ? "Read-only" : "Scoped writes")</MudTd>
+            <MudTd>@context.Status</MudTd>
+            <MudTd>@Presentation.Format(context.ExpiresAt)</MudTd>
+            <MudTd DataLabel="Actions"
+                   Class="st-actions-column">
+                <div class="table-actions fixed-support-actions">
+                    <MudTooltip Text="Activity">
+                        <MudIconButton Class="table-action-button"
+                                       Icon="@Icons.Material.Filled.History"
+                                       OnClick="@(() => _auditFor = context.Id)"
+                                       Size="Size.Small"
+                                       aria-label="Support activity" />
+                    </MudTooltip>
+                    <MudTooltip Text="Enter Support Session">
+                        <MudIconButton Class="table-action-button"
+                                       Icon="@Icons.Material.Filled.Login"
+                                       OnClick="@(() => EnterAsync(context))"
+                                       Disabled="@(_busy || !AuthSession.HasPermission(PlatformPermissions.ManageSupport) || context.Status != "Approved" || context.ExpiresAt <= Clock.GetUtcNow())"
+                                       Size="Size.Small"
+                                       aria-label="Enter Support Session" />
+                    </MudTooltip>
+                    <MudTooltip Text="Revoke">
+                        <MudIconButton Class="table-action-button"
+                                       Icon="@Icons.Material.Filled.Block"
+                                       OnClick="@(() => RevokeAsync(context))"
+                                       Disabled="@(_busy || !AuthSession.HasPermission(PlatformPermissions.ManageSupport) || context.Status is not ("Pending" or "Approved"))"
+                                       Size="Size.Small"
+                                       aria-label="Revoke Support"
+                                       Color="Color.Error" />
+                    </MudTooltip>
+                </div>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>No support requests.</NoRecordsContent>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+</div>
 @if (_auditFor is { } auditId)
 {
     <SupportAuditListing GrantId="auditId"

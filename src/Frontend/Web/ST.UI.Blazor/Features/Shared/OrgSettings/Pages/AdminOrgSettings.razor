@@ -82,30 +82,33 @@
             </MudPaper>
             <details class="mt-4"><summary>Recent Changes</summary>
                 <MudText Typo="Typo.caption">Latest 100 changes in this workspace. Times shown in @Presentation.TimeZoneLabel.</MudText>
-                <MudTable Items="_history"
-                          Dense="true"
-                          Elevation="0"
-                          HorizontalScrollbar="true"
-                          RowsPerPage="Presentation.PageSize">
-                    <HeaderContent>
-                        <MudTh>When</MudTh>
-                        <MudTh>Setting</MudTh>
-                        <MudTh>Previous Override</MudTh>
-                        <MudTh>New Override</MudTh>
-                        <MudTh>Changed By</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd>@Presentation.Format(context.At)</MudTd>
-                        <MudTd>@(OrganizationSettingCatalog.Find(context.Key)?.Label ?? context.Key)</MudTd>
-                        <MudTd>@(context.PreviousValue ?? "Default")</MudTd>
-                        <MudTd>@(context.Reset ? "Reset To Default" : context.Value)</MudTd>
-                        <MudTd>@context.ActorId</MudTd>
-                    </RowTemplate>
-                    <NoRecordsContent>No changes recorded.</NoRecordsContent>
-                    <PagerContent>
-                        <MudTablePager />
-                    </PagerContent>
-                </MudTable>
+                <div class="st-table-scroll">
+                    <MudTable Items="_history"
+                              Dense="true"
+                              Elevation="0"
+                              HorizontalScrollbar="true"
+                              RowsPerPage="Presentation.PageSize"
+                              Breakpoint="Breakpoint.None">
+                        <HeaderContent>
+                            <MudTh>When</MudTh>
+                            <MudTh>Setting</MudTh>
+                            <MudTh>Previous Override</MudTh>
+                            <MudTh>New Override</MudTh>
+                            <MudTh>Changed By</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@Presentation.Format(context.At)</MudTd>
+                            <MudTd>@(OrganizationSettingCatalog.Find(context.Key)?.Label ?? context.Key)</MudTd>
+                            <MudTd>@(context.PreviousValue ?? "Default")</MudTd>
+                            <MudTd>@(context.Reset ? "Reset To Default" : context.Value)</MudTd>
+                            <MudTd>@context.ActorId</MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>No changes recorded.</NoRecordsContent>
+                        <PagerContent>
+                            <MudTablePager />
+                        </PagerContent>
+                    </MudTable>
+                </div>
             </details>
         }
     </MudPaper>

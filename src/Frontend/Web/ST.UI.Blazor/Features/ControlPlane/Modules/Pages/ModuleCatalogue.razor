@@ -155,7 +155,7 @@
                     </MudItem>
                 </MudGrid>
                 <div class="d-flex justify-end gap-2 mt-3">
-                    <MudButton OnClick="@(() => _form = null)">Cancel</MudButton>
+                    <CancelButton OnClick="@(() => _form = null)" />
                     <MudButton OnClick="SaveEntryAsync"
                                Disabled="_busy || !CanManage"
                                Color="Color.Success"
@@ -262,28 +262,31 @@
                        Color="Color.Success"
                        StartIcon="@Icons.Material.Filled.Save">@(_busy ? "Saving..." : "Save")</MudButton>
         </div>
-        <MudTable Items="_flags"
-                  Dense="true"
-                  Elevation="0">
-            <HeaderContent>
-                <MudTh>Name</MudTh>
-                <MudTh>Scope</MudTh>
-                <MudTh>Enabled</MudTh>
-                <MudTh Class="st-actions-column">Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd>@context.Name</MudTd>
-                <MudTd>@(context.TenantId == Guid.Empty ? "Platform default" : _tenants.FirstOrDefault(x => x.Id == context.TenantId)?.DisplayName)</MudTd>
-                <MudTd>@context.IsEnabled</MudTd>
-                <MudTd DataLabel="Actions"
-                       Class="st-actions-column">
-                    <TableRowActions CanView="false"
-                                     CanDelete="false"
-                                     CanEdit="CanManage"
-                                     OnEdit="@(() => EditFlag(context))" />
-                </MudTd>
-            </RowTemplate>
-        </MudTable>
+        <div class="st-table-scroll">
+            <MudTable Items="_flags"
+                      Dense="true"
+                      Elevation="0"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Name</MudTh>
+                    <MudTh>Scope</MudTh>
+                    <MudTh>Enabled</MudTh>
+                    <MudTh Class="st-actions-column">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.Name</MudTd>
+                    <MudTd>@(context.TenantId == Guid.Empty ? "Platform default" : _tenants.FirstOrDefault(x => x.Id == context.TenantId)?.DisplayName)</MudTd>
+                    <MudTd>@context.IsEnabled</MudTd>
+                    <MudTd DataLabel="Actions"
+                           Class="st-actions-column">
+                        <TableRowActions CanView="false"
+                                         CanDelete="false"
+                                         CanEdit="CanManage"
+                                         OnEdit="@(() => EditFlag(context))" />
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </div>
     }
     else
     {

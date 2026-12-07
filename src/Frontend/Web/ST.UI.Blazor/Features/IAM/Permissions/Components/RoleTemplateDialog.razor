@@ -35,7 +35,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => Dialog.Cancel())">Cancel</MudButton>
+        <CancelButton OnClick="@(() => Dialog.Cancel())" />
         <MudButton OnClick="ApplyAsync"
                    Disabled="_busy || Selected is null"
                    Variant="Variant.Filled"

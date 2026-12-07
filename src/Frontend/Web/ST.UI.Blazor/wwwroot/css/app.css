@@ -597,18 +597,33 @@ a, .btn-link {
 .st-table-scroll {
     border: 1px solid var(--st-line);
     border-radius: 0.55rem;
-    max-height: calc(100vh - 20rem);
+    display: flex;
+    flex-direction: column;
+    max-height: max(18rem, calc(100vh - 22rem));
     overflow: auto;
 }
 
+/* Only the rows scroll: the table body scrolls both ways under a fixed header, and the pager stays below it. */
 .st-table-scroll .mud-table {
-    min-width: 0;
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
     max-width: 100%;
+    min-height: 0;
+    min-width: 0 !important;
 }
 
 .st-table-scroll .mud-table-container {
+    flex: 0 1 auto;
     max-width: 100%;
-    overflow-x: auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.st-table-scroll .mud-table-head th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
 .st-table-scroll .mud-table-root {
@@ -621,7 +636,13 @@ a, .btn-link {
 }
 
 .st-table-scroll .mud-table-pagination {
+    border-top: 1px solid var(--st-line);
+    flex: 0 0 auto;
     overflow-x: auto;
+}
+
+.st-table-scroll .table-footer {
+    padding: 0.35rem 0.75rem;
 }
 
 .dialog-detail-grid strong {
@@ -1158,6 +1179,19 @@ html.app-starting, html.app-starting * { cursor: progress !important; }
 .mud-table-root:has(.table-action-indicator) .fixed-table-actions { grid-template-columns: repeat(5, 1.85rem); }
 .table-action-button.mud-disabled, .table-action-button:disabled { color: var(--mud-palette-action-disabled) !important; opacity: .65; }
 .mud-icon-button.mud-error-text:not(:disabled), .delete-action:not(:disabled) { color: var(--mud-palette-error) !important; }
+/* Message boxes match the CancelButton component. */
+.mud-message-box__yes-button.mud-button-text {
+    background-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    padding: 0.3rem 0.9rem;
+}
+
+.mud-message-box__cancel-button.mud-button-text {
+    border: 1px solid var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
+    padding: 0.3rem 0.9rem;
+}
+
 .mud-dialog-title { background: var(--st-header-surface, #F2F4F6); border-bottom: 1px solid var(--st-line); }
 .mud-chip { --st-chip-color: var(--mud-palette-text-secondary); height: 1.4rem; font-size: .7rem; font-weight: 500; border-radius: 6px; border: 0; background: color-mix(in srgb, var(--st-chip-color) 8%, var(--mud-palette-surface)); color: color-mix(in srgb, var(--st-chip-color) 75%, var(--mud-palette-text-primary)); }
 .mud-chip-color-primary { --st-chip-color: var(--mud-palette-primary); }

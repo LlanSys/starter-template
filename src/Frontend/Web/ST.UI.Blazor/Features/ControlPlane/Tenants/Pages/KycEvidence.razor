@@ -121,58 +121,61 @@
                         <MudSelectItem T="string"
                                        Value="@("legacy")">Earlier uploads</MudSelectItem>
                     </MudSelect>
-                    <MudTable T="KycDocumentResponse"
-                              Items="FilteredDocuments"
-                              Dense="true"
-                              Elevation="0"
-                              Hover="true"
-                              HorizontalScrollbar="true">
-                        <HeaderContent>
-                            <MudTh>Document</MudTh>
-                            <MudTh>Uploaded</MudTh>
-                            <MudTh>Status</MudTh>
-                            <MudTh>Safety Check</MudTh>
-                            <MudTh Class="st-actions-column">Actions</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="Document">@context.FileName<br />
-                                <MudText Typo="Typo.caption">@context.DocumentType</MudText>
-                            </MudTd>
-                            <MudTd DataLabel="Uploaded">@Presentation.Format(context.UploadedAt)</MudTd>
-                            <MudTd DataLabel="Status">@context.Status</MudTd>
-                            <MudTd DataLabel="Safety Check">
-                                <MudChip T="string"
-                                         Color="@(context.SafetyStatus == "Clean" ? Color.Success : Color.Warning)"
-                                         Size="Size.Small">@context.SafetyStatus</MudChip>
-                            </MudTd>
-                            <MudTd DataLabel="Actions"
-                                   Class="st-actions-column">
-                                @if (AuthSession.HasPermission(PlatformPermissions.DownloadKycDocuments))
-                                {
+                    <div class="st-table-scroll">
+                        <MudTable T="KycDocumentResponse"
+                                  Items="FilteredDocuments"
+                                  Dense="true"
+                                  Elevation="0"
+                                  Hover="true"
+                                  HorizontalScrollbar="true"
+                                  Breakpoint="Breakpoint.None">
+                            <HeaderContent>
+                                <MudTh>Document</MudTh>
+                                <MudTh>Uploaded</MudTh>
+                                <MudTh>Status</MudTh>
+                                <MudTh>Safety Check</MudTh>
+                                <MudTh Class="st-actions-column">Actions</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Document">@context.FileName<br />
+                                    <MudText Typo="Typo.caption">@context.DocumentType</MudText>
+                                </MudTd>
+                                <MudTd DataLabel="Uploaded">@Presentation.Format(context.UploadedAt)</MudTd>
+                                <MudTd DataLabel="Status">@context.Status</MudTd>
+                                <MudTd DataLabel="Safety Check">
+                                    <MudChip T="string"
+                                             Color="@(context.SafetyStatus == "Clean" ? Color.Success : Color.Warning)"
+                                             Size="Size.Small">@context.SafetyStatus</MudChip>
+                                </MudTd>
+                                <MudTd DataLabel="Actions"
+                                       Class="st-actions-column">
+                                    @if (AuthSession.HasPermission(PlatformPermissions.DownloadKycDocuments))
+                                    {
 
-                                    <MudButton Size="Size.Small"
-                                               OnClick="@(() => DownloadAsync(context))"
-                                               Disabled="@(_busy || context.SafetyStatus != "Clean")">Download</MudButton>
-                                }
-                                @if (AuthSession.HasPermission(PlatformPermissions.ReviewKycDocuments))
-                                {
+                                        <MudButton Size="Size.Small"
+                                                   OnClick="@(() => DownloadAsync(context))"
+                                                   Disabled="@(_busy || context.SafetyStatus != "Clean")">Download</MudButton>
+                                    }
+                                    @if (AuthSession.HasPermission(PlatformPermissions.ReviewKycDocuments))
+                                    {
 
-                                    <MudButton Size="Size.Small"
-                                               OnClick="@(() => SelectReview(context))"
-                                               Disabled="_busy">Review</MudButton>
-                                    <MudButton Size="Size.Small"
-                                               OnClick="@(() => RetrySafetyAsync(context))"
-                                               Disabled="@(_busy || context.SafetyStatus is not ("Failed" or "Blocked" or "Unsafe"))">Retry Safety Check</MudButton>
-                                }
-                            </MudTd>
-                        </RowTemplate>
-                        <NoRecordsContent>
-                            <MudText Class="pa-3">No documents have been uploaded.</MudText>
-                        </NoRecordsContent>
-                        <PagerContent>
-                            <MudTablePager PageSizeOptions="@(new[] {  10,  25,  50 }  )" />
-                        </PagerContent>
-                    </MudTable>
+                                        <MudButton Size="Size.Small"
+                                                   OnClick="@(() => SelectReview(context))"
+                                                   Disabled="_busy">Review</MudButton>
+                                        <MudButton Size="Size.Small"
+                                                   OnClick="@(() => RetrySafetyAsync(context))"
+                                                   Disabled="@(_busy || context.SafetyStatus is not ("Failed" or "Blocked" or "Unsafe"))">Retry Safety Check</MudButton>
+                                    }
+                                </MudTd>
+                            </RowTemplate>
+                            <NoRecordsContent>
+                                <MudText Class="pa-3">No documents have been uploaded.</MudText>
+                            </NoRecordsContent>
+                            <PagerContent>
+                                <MudTablePager PageSizeOptions="@(new[] {  10,  25,  50 }  )" />
+                            </PagerContent>
+                        </MudTable>
+                    </div>
                 </MudPaper>
                 @if (_reviewDocument is not null)
                 {
@@ -198,9 +201,7 @@
                         <MudButton OnClick="@(() => ReviewAsync(false))"
                                    Disabled="@(_busy || string.IsNullOrWhiteSpace(_feedback))"
                                    Class="ml-2">Request Changes</MudButton>
-                        <MudButton OnClick="@(() => _reviewDocument = null)"
-                                   Disabled="_busy"
-                                   Class="ml-2">Close</MudButton>
+                        <span class="ml-2"><CancelButton Text="Close" OnClick="@(() => _reviewDocument = null)" Disabled="_busy" /></span>
                     </MudPaper>
                 }
 

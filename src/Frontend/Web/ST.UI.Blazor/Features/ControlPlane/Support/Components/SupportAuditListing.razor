@@ -8,26 +8,28 @@
     <MudAlert Dense="true"
               Severity="Severity.Error">@_message</MudAlert>
 }
-<MudTable Items="_items"
-          Dense="true"
-          Elevation="0"
-          Breakpoint="Breakpoint.None">
-    <HeaderContent>
-        <MudTh>Time</MudTh>
-        <MudTh>Actor</MudTh>
-        <MudTh>Action</MudTh>
-        <MudTh>Result</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd>@Presentation.Format(context.At)</MudTd>
-        <MudTd>@context.ActorId</MudTd>
-        <MudTd>@context.Action</MudTd>
-        <MudTd>@context.StatusCode</MudTd>
-    </RowTemplate>
-    <PagerContent>
-        <MudTablePager />
-    </PagerContent>
-</MudTable>
+<div class="st-table-scroll">
+    <MudTable Items="_items"
+              Dense="true"
+              Elevation="0"
+              Breakpoint="Breakpoint.None">
+        <HeaderContent>
+            <MudTh>Time</MudTh>
+            <MudTh>Actor</MudTh>
+            <MudTh>Action</MudTh>
+            <MudTh>Result</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@Presentation.Format(context.At)</MudTd>
+            <MudTd>@context.ActorId</MudTd>
+            <MudTd>@context.Action</MudTd>
+            <MudTd>@context.StatusCode</MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+</div>
 @code {
  [Parameter] public Guid GrantId {get;set;}
  [Parameter] public bool Platform {get;set;}

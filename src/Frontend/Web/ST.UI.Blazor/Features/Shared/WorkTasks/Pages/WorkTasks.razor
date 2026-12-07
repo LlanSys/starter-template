@@ -62,76 +62,79 @@
             <MudText Typo="Typo.body2"
                      Class="mb-3">@selected.Reason</MudText>
         }
-        <MudTable T="DashboardTaskResponse"
-                  Items="_items"
-                  Dense="true"
-                  Hover="true"
-                  Bordered="true"
-                  Elevation="0"
-                  Loading="_loading"
-                  Class="task-table">
-            <HeaderContent>
-                <MudTh>Workspace</MudTh>
-                <MudTh>Assigned To</MudTh>
-                <MudTh Class="task-actions-heading">Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Workspace">@context.SubjectLabel</MudTd>
-                <MudTd DataLabel="Assigned To">
-                    @(context.AssigneeName ?? "Unassigned")
-                    @if (context.AssigneeEligible == false)
-                    {
-                        <MudChip T="string"
-                                 Color="Color.Warning"
-                                 Size="Size.Small"
-                                 Variant="Variant.Text">Needs Reassignment</MudChip>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Actions">
-                    <div class="table-actions task-row-actions">
-                        <MudButton OnClick="@(() => UpdateAsync(context, AuthSession.CurrentUser!.AppUserId))"
-                                   Size="Size.Small"
-                                   Disabled="@(_busy || _loading || !context.CanClaim)">Claim</MudButton>
-                        <MudTooltip Text="Assign Or Reassign">
-                            <span>
-                                <MudIconButton Icon="@Icons.Material.Filled.PersonAdd"
-                                               OnClick="@(() => AssignAsync(context))"
+        <div class="st-table-scroll" style="--st-table-min-width: 0">
+            <MudTable T="DashboardTaskResponse"
+                      Items="_items"
+                      Dense="true"
+                      Hover="true"
+                      Bordered="true"
+                      Elevation="0"
+                      Loading="_loading"
+                      Class="task-table"
+                      Breakpoint="Breakpoint.None">
+                <HeaderContent>
+                    <MudTh>Workspace</MudTh>
+                    <MudTh>Assigned To</MudTh>
+                    <MudTh Class="task-actions-heading">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Workspace">@context.SubjectLabel</MudTd>
+                    <MudTd DataLabel="Assigned To">
+                        @(context.AssigneeName ?? "Unassigned")
+                        @if (context.AssigneeEligible == false)
+                        {
+                            <MudChip T="string"
+                                     Color="Color.Warning"
+                                     Size="Size.Small"
+                                     Variant="Variant.Text">Needs Reassignment</MudChip>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        <div class="table-actions task-row-actions">
+                            <MudButton OnClick="@(() => UpdateAsync(context, AuthSession.CurrentUser!.AppUserId))"
+                                       Size="Size.Small"
+                                       Disabled="@(_busy || _loading || !context.CanClaim)">Claim</MudButton>
+                            <MudTooltip Text="Assign Or Reassign">
+                                <span>
+                                    <MudIconButton Icon="@Icons.Material.Filled.PersonAdd"
+                                                   OnClick="@(() => AssignAsync(context))"
+                                                   Size="Size.Small"
+                                                   Class="table-action-button"
+                                                   Disabled="@(_busy || _loading || !_canAssignOthers)"
+                                                   aria-label="Assign Task" />
+                                </span>
+                            </MudTooltip>
+                            <MudTooltip Text="Return To Team Queue">
+                                <span>
+                                    <MudIconButton Icon="@Icons.Material.Filled.PersonRemove"
+                                                   OnClick="@(() => UpdateAsync(context, null))"
+                                                   Size="Size.Small"
+                                                   Class="table-action-button"
+                                                   Disabled="@(_busy || _loading || !context.CanRelease)"
+                                                   aria-label="Unassign Task" />
+                                </span>
+                            </MudTooltip>
+                            <MudTooltip Text="Recent Assignment History">
+                                <MudIconButton Icon="@Icons.Material.Filled.History"
+                                               OnClick="@(() => HistoryAsync(context))"
                                                Size="Size.Small"
                                                Class="table-action-button"
-                                               Disabled="@(_busy || _loading || !_canAssignOthers)"
-                                               aria-label="Assign Task" />
-                            </span>
-                        </MudTooltip>
-                        <MudTooltip Text="Return To Team Queue">
-                            <span>
-                                <MudIconButton Icon="@Icons.Material.Filled.PersonRemove"
-                                               OnClick="@(() => UpdateAsync(context, null))"
+                                               Disabled="_busy || _loading"
+                                               aria-label="Task Assignment History" />
+                            </MudTooltip>
+                            <MudTooltip Text="@(Definition?.ActionLabel ?? "Open Task")">
+                                <MudIconButton Href="@context.Href"
+                                               Icon="@Icons.Material.Filled.OpenInNew"
                                                Size="Size.Small"
                                                Class="table-action-button"
-                                               Disabled="@(_busy || _loading || !context.CanRelease)"
-                                               aria-label="Unassign Task" />
-                            </span>
-                        </MudTooltip>
-                        <MudTooltip Text="Recent Assignment History">
-                            <MudIconButton Icon="@Icons.Material.Filled.History"
-                                           OnClick="@(() => HistoryAsync(context))"
-                                           Size="Size.Small"
-                                           Class="table-action-button"
-                                           Disabled="_busy || _loading"
-                                           aria-label="Task Assignment History" />
-                        </MudTooltip>
-                        <MudTooltip Text="@(Definition?.ActionLabel ?? "Open Task")">
-                            <MudIconButton Href="@context.Href"
-                                           Icon="@Icons.Material.Filled.OpenInNew"
-                                           Size="Size.Small"
-                                           Class="table-action-button"
-                                           aria-label="Open Task" />
-                        </MudTooltip>
-                    </div>
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>No tasks in this queue.</NoRecordsContent>
-        </MudTable>
+                                               aria-label="Open Task" />
+                            </MudTooltip>
+                        </div>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>No tasks in this queue.</NoRecordsContent>
+            </MudTable>
+        </div>
         <div class="task-pager">
             <MudText Typo="Typo.caption">@(_total == 0 ? "0 tasks" : $"Showing {(_page - 1) * PageSize + 1}–{Math.Min(_page * PageSize, _total)} of {_total} tasks")</MudText>
             <MudPagination Count="@Math.Max(1, (int)Math.Ceiling((double)_total / PageSize))"

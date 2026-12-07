@@ -96,8 +96,7 @@
                                Disabled="_isBusy">Continue</MudButton>
                     @if (_selectedWorkspace is not null)
                     {
-                        <MudButton OnClick="CancelWorkspaceChange"
-                                   Disabled="_isBusy">Cancel</MudButton>
+                        <CancelButton OnClick="CancelWorkspaceChange" Disabled="_isBusy" />
                     }
                 </div>
             }

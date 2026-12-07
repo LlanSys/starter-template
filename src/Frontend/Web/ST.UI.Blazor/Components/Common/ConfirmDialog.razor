@@ -5,10 +5,7 @@
     <DialogActions>
         <div class="d-flex justify-end w-100"
              style="gap: 1rem;">
-            <MudButton Variant="Variant.Text"
-                       Size="Size.Small"
-                       Color="Color.Default"
-                       OnClick="Cancel">Cancel</MudButton>
+            <CancelButton OnClick="Cancel" />
             <MudButton Variant="Variant.Filled"
                        Size="Size.Small"
                        Color="@(IsDestructive ? Color.Error : Color.Success)"

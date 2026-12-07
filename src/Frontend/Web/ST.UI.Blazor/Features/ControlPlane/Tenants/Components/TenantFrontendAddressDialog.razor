@@ -22,8 +22,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel"
-                   Disabled="_saving">Cancel</MudButton>
+        <CancelButton OnClick="Cancel" Disabled="_saving" />
         <MudButton OnClick="SaveAsync"
                    Color="Color.Success"
                    Variant="Variant.Filled"
