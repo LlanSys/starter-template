@@ -4,7 +4,7 @@ The [tenant onboarding journey](tenant-onboarding-journey.md) describes sales/tr
 
 ## Pooled customer workflow
 
-1. Register a customer workspace on an existing pooled stamp; record the intended initial administrator where known.
+1. Register a customer workspace on an existing pooled stamp; record the intended initial administrator where known, and the customer reference if the customer already uses another product.
 2. Collect and review KYC, then record explicit approval with evidence reference and reviewer.
 3. Initialize the workspace and essential tenant-owned IAM configuration on the approved stamp. Activation and invitation delivery must retain the existing KYC gates.
 4. Deliver the first-administrator invitation through the durable worker; complete credential proof and MFA before assigning administrator authority.

@@ -38,6 +38,8 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(v => v.Request.DeploymentStampId)
             .NotEmpty().WithMessage("Deployment Stamp ID is required.");
 
+        RuleFor(v => v.Request.CustomerReference).CustomerReference();
+
         RuleFor(v => v.Request.MaxUsers)
             .GreaterThanOrEqualTo(0).WithMessage("Max Users must be a non-negative number.");
 

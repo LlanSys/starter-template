@@ -1775,6 +1775,10 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.SqlServer
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<string>("CustomerReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("DatabaseConnectionString")
                         .HasColumnType("nvarchar(max)");
 

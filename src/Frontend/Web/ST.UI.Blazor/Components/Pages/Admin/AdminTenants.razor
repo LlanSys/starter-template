@@ -50,7 +50,7 @@
         }
         <div class="list-toolbar">
             <MudTextField @bind-Value="_search"
-                          Placeholder="Search name, workspace, hostname..."
+                          Placeholder="Search name, workspace, customer reference, hostname..."
                           Immediate="true"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
@@ -82,11 +82,12 @@
                       FixedHeader="true"
                       RowsPerPage="Presentation.PageSize"
                       Height="calc(100vh - 25rem)"
-                      Style="--st-table-min-width: 900px;"
+                      Style="--st-table-min-width: 1040px;"
                       Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh Style="width: 15rem;">Name</MudTh>
                     <MudTh>Workspace</MudTh>
+                    <MudTh>Customer Reference</MudTh>
                     <MudTh>Hostname</MudTh>
                     <MudTh>Stamp</MudTh>
                     <MudTh Style="width: 10rem;">Status</MudTh>
@@ -95,6 +96,7 @@
                 <RowTemplate>
                     <MudTd DataLabel="Name">@context.DisplayName</MudTd>
                     <MudTd>@(context.Identifier == "default" ? "Platform" : context.Identifier == "vendor-demo" ? "Demo" : "Customer")</MudTd>
+                    <MudTd DataLabel="Customer Reference">@(context.CustomerReference ?? "-")</MudTd>
                     <MudTd DataLabel="Hostname">@context.HostName</MudTd>
                     <MudTd DataLabel="Stamp">@context.DeploymentStampId</MudTd>
                     <MudTd DataLabel="Status">
@@ -139,7 +141,8 @@
     [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }
     private string _search = string.Empty;
     private IEnumerable<TenantResponse> FilteredTenants => _tenants.Where(item => string.IsNullOrWhiteSpace(Status) || item.Status.Equals(Status, StringComparison.OrdinalIgnoreCase))
-        .Where(item => item.DisplayName.Contains(_search, StringComparison.OrdinalIgnoreCase) || item.Identifier.Contains(_search, StringComparison.OrdinalIgnoreCase) || item.HostName.Contains(_search, StringComparison.OrdinalIgnoreCase));
+        .Where(item => item.DisplayName.Contains(_search, StringComparison.OrdinalIgnoreCase) || item.Identifier.Contains(_search, StringComparison.OrdinalIgnoreCase) || item.HostName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || item.CustomerReference?.Contains(_search, StringComparison.OrdinalIgnoreCase) == true);
 
     public Task CreateAsync()
     {

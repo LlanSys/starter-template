@@ -74,11 +74,21 @@ public class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCommand, A
             return AppResponses.Failure<TenantResponse>("Invalid Subscription Tier.");
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Request.CustomerReference) && !tenant.IsCustomerWorkspace)
+        {
+            return AppResponses.Failure<TenantResponse>("Only customer workspaces can have a customer reference.");
+        }
+
         tenant.DisplayName = request.Request.DisplayName;
         tenant.HostName = hostName;
         tenant.ContactEmail = request.Request.ContactEmail;
         tenant.MaxUsers = request.Request.MaxUsers;
         tenant.SubscriptionTier = parsedTier;
+
+        if (request.Request.CustomerReference is not null)
+        {
+            tenant.SetCustomerReference(request.Request.CustomerReference);
+        }
 
         if (request.Request.DatabaseProvider != null)
         {
@@ -107,6 +117,7 @@ public class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCommand, A
             DisplayName = tenant.DisplayName,
             HostName = tenant.HostName,
             ContactEmail = tenant.ContactEmail,
+            CustomerReference = tenant.CustomerReference,
             MaxUsers = tenant.MaxUsers,
             SubscriptionTier = tenant.SubscriptionTier.ToDisplayString(),
             Status = tenant.Status.ToDisplayString(),

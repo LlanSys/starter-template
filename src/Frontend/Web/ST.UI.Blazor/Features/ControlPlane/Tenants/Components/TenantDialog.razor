@@ -34,6 +34,17 @@
                                   Variant="Variant.Outlined"
                                   Required />
                 </MudItem>
+                @if (ExistingTenant?.Identifier is not ("default" or "vendor-demo"))
+                {
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_model.CustomerReference"
+                                      Label="Customer Reference"
+                                      Margin="Margin.Dense"
+                                      Variant="Variant.Outlined"
+                                      MaxLength="64"
+                                      HelperText="Optional. Use the same reference for this customer in every product." />
+                    </MudItem>
+                }
                 @if (ExistingTenant is null)
                 {
                     <MudItem xs="12">
@@ -172,6 +183,9 @@
         public Guid Id { get; set; }
         public string DisplayName { get; set; } = string.Empty;
         public string HostName { get; set; } = string.Empty;
+        public string CustomerReference { get; set; } = string.Empty;
+        public string? ContactEmail { get; set; }
+        public int MaxUsers { get; set; }
         public string SubscriptionTier { get; set; } = "Basic";
         public string Identifier { get; set; } = string.Empty;
         public Guid? DeploymentStampId { get; set; }
@@ -186,6 +200,9 @@
                 Id = tenant.Id,
                 DisplayName = tenant.DisplayName,
                 HostName = tenant.HostName,
+                CustomerReference = tenant.CustomerReference ?? string.Empty,
+                ContactEmail = tenant.ContactEmail,
+                MaxUsers = tenant.MaxUsers,
                 SubscriptionTier = tenant.SubscriptionTier,
                 Identifier = tenant.Identifier
             };
@@ -195,6 +212,7 @@
             {
                 DisplayName = DisplayName,
                 HostName = HostName,
+                CustomerReference = CustomerReference,
                 SubscriptionTier = SubscriptionTier,
                 Identifier = Identifier,
                 DeploymentStampId = DeploymentStampId.GetValueOrDefault(),
@@ -207,6 +225,9 @@
             {
                 DisplayName = DisplayName,
                 HostName = HostName,
+                CustomerReference = CustomerReference,
+                ContactEmail = ContactEmail,
+                MaxUsers = MaxUsers,
                 SubscriptionTier = SubscriptionTier
             };
     }
