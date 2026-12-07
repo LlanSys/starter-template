@@ -30,7 +30,7 @@ StarterTemplate should separate SaaS control-plane concerns from product data-pl
 The control plane owns tenant and deployment metadata:
 
 - Tenant ID, display name, hostnames, status, and isolation tier.
-- Customer reference: the vendor's own number for the customer (one per legal entity). Enter the same reference on that customer's workspaces in every product to match records and invoices. It is optional, may repeat within a product, is stored in upper case, and never grants access. Only platform staff see or edit it.
+- Customer reference: the vendor's own number for the customer (one per legal entity). Enter the same reference on that customer's workspaces in every product to match records and invoices. Every customer workspace has one: it is generated for a new customer, or entered for a customer who already uses another product. It may repeat within a product, is stored in upper case, and never grants access. Only platform staff see or edit it.
 - Deployment stamp ID and target resource group.
 - Database provider and connection resolution strategy.
 - Key Vault URI and storage/cache/messaging provider choices.

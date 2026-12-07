@@ -100,7 +100,9 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
             CreatedBy = _actorProvider.ActorId,
         };
 
-        tenant.SetCustomerReference(req.CustomerReference);
+        tenant.SetCustomerReference(string.IsNullOrWhiteSpace(req.CustomerReference)
+            ? Tenant.GenerateCustomerReference()
+            : req.CustomerReference);
 
         await _unitOfWork.Tenants.CreateAsync(tenant, cancellationToken).ConfigureAwait(false);
         if (req.InitialAdministrator is { SendInvitation: true } administrator)

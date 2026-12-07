@@ -2,6 +2,7 @@ using ST.Domain.Shared.Contracts.Common;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
 
 using ST.Domain.Features.ControlPlane.Tenants.Enums;
 
@@ -28,7 +29,8 @@ public class Tenant : IAuditable, IHasDomainEvents
     }
     /// <summary>
     /// The vendor's number for the customer that owns this workspace, the same in every product the customer uses.
-    /// It is a label for matching records and never grants access. One customer may own several workspaces.
+    /// Every customer workspace has one. It is a label for matching records and never grants access.
+    /// One customer may own several workspaces.
     /// </summary>
     public string? CustomerReference
     {
@@ -124,16 +126,24 @@ public class Tenant : IAuditable, IHasDomainEvents
     public bool CanProvision => !IsCustomerWorkspace || KycApprovedAt.HasValue;
     public bool CanInviteAdministrator => IsCustomerWorkspace && KycApprovedAt.HasValue && Status == TenantStatus.Active;
 
-    public void SetCustomerReference(string? reference)
+    /// <summary>Creates a random reference for a new customer, such as CUS-7K2M-9QXD, without look-alike letters.</summary>
+    public static string GenerateCustomerReference()
     {
-        var normalized = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim().ToUpperInvariant();
+        var code = RandomNumberGenerator.GetString("0123456789ABCDEFGHJKMNPQRSTVWXYZ", 8);
 
-        if (normalized is not null && !IsCustomerWorkspace)
+        return $"CUS-{code[..4]}-{code[4..]}";
+    }
+
+    public void SetCustomerReference(string reference)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+
+        if (!IsCustomerWorkspace)
         {
             throw new InvalidOperationException("Only customer workspaces can have a customer reference.");
         }
 
-        CustomerReference = normalized;
+        CustomerReference = reference.Trim().ToUpperInvariant();
     }
 
     public void Approve(string actorId, DateTimeOffset now, string? evidenceReference)

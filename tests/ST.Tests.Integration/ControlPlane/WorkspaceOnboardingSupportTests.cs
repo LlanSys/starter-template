@@ -317,7 +317,7 @@ public sealed class WorkspaceOnboardingSupportTests(StarterTemplateWebApplicatio
         await vendor.GetFromJsonAsync<AppResponse<List<TenantResponse>>>("/api/v1/control-plane/tenants");
         var key = $"visible-{Guid.CreateVersion7():N}";
         var created = await Post<TenantResponse>(vendor, "/api/v1/control-plane/tenants", new CreateTenantRequest { Identifier = key, DisplayName = "Visible customer", HostName = key + ".invalid", SubscriptionTier = "Free", DeploymentStampId = Platform });
-        var listed = await vendor.GetFromJsonAsync<AppResponse<List<TenantResponse>>>("/api/v1/control-plane/tenants"); Assert.Contains(listed!.Data!, x => x.Id == created.Id && x.Status == "PendingApproval");
+        var listed = await vendor.GetFromJsonAsync<AppResponse<List<TenantResponse>>>("/api/v1/control-plane/tenants"); Assert.Contains(listed!.Data!, x => x.Id == created.Id && x.Status == "PendingApproval" && x.CustomerReference == created.CustomerReference); Assert.StartsWith("CUS-", created.CustomerReference, StringComparison.Ordinal);
         await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}");
         await Post<TenantResponse>(vendor, $"/api/v1/control-plane/tenants/{created.Id}/approve", new ApproveTenantRequest("review-created"));
         var active = await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}"); Assert.Equal("Active", active!.Data!.Status);
