@@ -58,7 +58,7 @@ internal sealed class RegisterPasskey(
         }
         catch (Exception ex)
         {
-            ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.UserName ?? string.Empty, ex);
+            ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.Id, ex);
             return AppResponses.Failure<bool>("Passkey registration failed. Request new options and try again.");
         }
     }

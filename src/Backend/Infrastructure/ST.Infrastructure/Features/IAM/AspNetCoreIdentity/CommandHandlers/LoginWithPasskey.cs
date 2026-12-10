@@ -80,7 +80,7 @@ internal sealed class LoginWithPasskey(
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or InvalidOperationException)
         {
-            ServiceLogDefinitions.LogPasskeyAssertionException(logger, command.Username ?? string.Empty, ex);
+            ServiceLogDefinitions.LogPasskeyAssertionUnreadable(logger, ex);
             return AppResponses.Failure<LoginResponse>("Invalid assertion response. Request new login options.");
         }
 
@@ -137,7 +137,7 @@ internal sealed class LoginWithPasskey(
         }
         catch (Exception ex)
         {
-            ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.UserName ?? string.Empty, ex);
+            ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.Id, ex);
             return AppResponses.Failure<LoginResponse>("Passkey validation failed.");
         }
 

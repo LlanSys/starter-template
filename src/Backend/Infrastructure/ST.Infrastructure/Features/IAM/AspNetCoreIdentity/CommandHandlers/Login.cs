@@ -25,7 +25,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Collections.ObjectModel;
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Authentication;
 using System.Security.Claims;
 
 namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
@@ -44,6 +43,10 @@ internal sealed class Login(
     SignInChallengeFactory challengeFactory,
     TimeProvider timeProvider) : IRequestHandler<LoginCommand, AppResponse<LoginResponse>>
 {
+    // Logged in place of an account id when a fault happens before any account was found. The typed user name or
+    // email is personal data and is never logged.
+    private const string NoAccount = "none";
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
     private readonly MfaSettings _mfaSettings = mfaSettings.Value;
 
@@ -61,13 +64,13 @@ internal sealed class Login(
 
             if (user == null)
             {
-                ServiceLogDefinitions.LogLoginError(logger, loginRequest.UserName, new AuthenticationException("Invalid user"));
+                ServiceLogDefinitions.LogSignInUnknownAccount(logger);
                 return AppResponses.Failure<LoginResponse>("Invalid User Name or password.");
             }
 
             if (!user.IsActive || user.IsDeleted)
             {
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new AuthenticationException("User account is disabled"));
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "account is inactive");
                 return AppResponses.Failure<LoginResponse>("This account is inactive. Please contact support.");
             }
 
@@ -75,7 +78,7 @@ internal sealed class Login(
 
             if (!emailConfirmed)
             {
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new AuthenticationException("Unconfirmed email"));
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "email is not confirmed");
                 return AppResponses.Failure<LoginResponse>("Please confirm your email before logging in.");
             }
 
@@ -86,19 +89,19 @@ internal sealed class Login(
 
             if (signInResult.IsLockedOut)
             {
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new AuthenticationException("Account locked"));
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "account is locked out");
                 return AppResponses.Failure<LoginResponse>("Your account is locked due to multiple failed login attempts. Please reset your password or contact support.");
             }
 
             if (signInResult.IsNotAllowed)
             {
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new AuthenticationException("Sign in not allowed"));
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "sign-in is not allowed");
                 return AppResponses.Failure<LoginResponse>("Sign in not allowed. Please contact support.");
             }
 
             if (!signInResult.Succeeded && !signInResult.RequiresTwoFactor)
             {
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new AuthenticationException("Sign in failed"));
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "wrong password");
                 return AppResponses.Failure<LoginResponse>("Invalid login attempt.");
             }
 
@@ -203,7 +206,7 @@ internal sealed class Login(
 
             if (trackedUser == null)
             {
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new InvalidOperationException("User disappeared from store before update"));
+                ServiceLogDefinitions.LogLoginError(logger, user.Id, new InvalidOperationException("User disappeared from store before update"));
                 return AppResponses.Failure<LoginResponse>("Could not complete login.");
             }
 
@@ -218,8 +221,9 @@ internal sealed class Login(
 
             if (!userUpdateResult.Succeeded)
             {
-                var updateError = string.Join("; ", userUpdateResult.Errors.Select(e => e.Description));
-                ServiceLogDefinitions.LogLoginError(logger, user.UserName ?? string.Empty, new InvalidOperationException(updateError));
+                // Identity error descriptions can quote the user name or email, so log only the error codes.
+                var updateError = string.Join("; ", userUpdateResult.Errors.Select(e => e.Code));
+                ServiceLogDefinitions.LogLoginError(logger, user.Id, new InvalidOperationException(updateError));
                 return AppResponses.Failure<LoginResponse>("Could not complete login.");
             }
 
@@ -253,13 +257,13 @@ internal sealed class Login(
             // Detailed telemetry for duplicate-tracking EF Core errors
             var remoteIp = httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown";
             var userAgent = httpContextAccessor.HttpContext?.Request.Headers["User-Agent"].ToString() ?? "unknown";
-            ServiceLogDefinitions.LogDuplicateAppUserTracking(logger, ex, user?.Id, loginRequest.UserName, remoteIp, userAgent);
-            ServiceLogDefinitions.LogLoginError(logger, loginRequest.UserName, ex);
+            ServiceLogDefinitions.LogDuplicateAppUserTracking(logger, ex, user?.Id ?? NoAccount, remoteIp, userAgent);
+            ServiceLogDefinitions.LogLoginError(logger, user?.Id ?? NoAccount, ex);
             throw;
         }
         catch (Exception ex)
         {
-            ServiceLogDefinitions.LogLoginError(logger, loginRequest.UserName, ex);
+            ServiceLogDefinitions.LogLoginError(logger, user?.Id ?? NoAccount, ex);
             throw;
         }
     }
