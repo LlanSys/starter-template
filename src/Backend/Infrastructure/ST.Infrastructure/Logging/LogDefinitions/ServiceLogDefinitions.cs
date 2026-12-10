@@ -7,14 +7,15 @@ namespace ST.Infrastructure.Logging;
 
 internal static partial class ServiceLogDefinitions
 {
-    [LoggerMessage(EventId = 2501, Level = LogLevel.Error, Message = "Failed to link external login for user {Email}")]
-    public static partial void LogSsoExternalLoginLinkFailed(ILogger logger, string email);
+    [LoggerMessage(EventId = 2506, Level = LogLevel.Error, Message = "Passkey ceremony failed for user {UserId}")]
+    public static partial void LogPasskeyAssertionException(ILogger logger, string userId, Exception ex);
 
-    [LoggerMessage(EventId = 2502, Level = LogLevel.Error, Message = "Failed to create SSO user for {Email}: {Errors}")]
-    public static partial void LogSsoUserCreationError(ILogger logger, string email, string errors);
-
-    [LoggerMessage(EventId = 2506, Level = LogLevel.Error, Message = "Passkey assertion threw an exception for user {Username}")]
-    public static partial void LogPasskeyAssertionException(ILogger logger, string username, Exception ex);
+    /// <summary>
+    /// The browser sent a passkey assertion that could not be read. This is client input, not a server fault, and it
+    /// is logged before any account is known, so it carries nothing that identifies the person.
+    /// </summary>
+    [LoggerMessage(EventId = 2507, Level = LogLevel.Warning, Message = "A passkey sign-in sent an assertion response that could not be read")]
+    public static partial void LogPasskeyAssertionUnreadable(ILogger logger, Exception ex);
 
     [LoggerMessage(EventId = 2503, Level = LogLevel.Warning, Message = "SendGrid rejected the email payload. Status: {StatusCode}. Response: {Response}")]
     public static partial void LogSendGridRejection(ILogger logger, HttpStatusCode statusCode, string response);
@@ -141,20 +142,14 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 3466, Level = LogLevel.Error, Message = "Error refreshing token. AccessTokenLength: {AccessTokenLength}, HasRefreshToken: {HasRefreshToken}")]
     public static partial void LogTokenRefreshError(ILogger logger, Exception ex, int accessTokenLength, bool hasRefreshToken);
 
-    [LoggerMessage(EventId = 3441, Level = LogLevel.Warning, Message = "AppUser creation failed for {Email}: {Error}")]
-    public static partial void LogAppUserCreationWarning(ILogger logger, string email, string error);
+    [LoggerMessage(EventId = 3441, Level = LogLevel.Warning, Message = "AppUser creation was rejected: {Error}")]
+    public static partial void LogAppUserCreationWarning(ILogger logger, string error);
 
-    [LoggerMessage(EventId = 3442, Level = LogLevel.Information, Message = "AppUser {UserId} created successfully for {Email}")]
-    public static partial void LogAppUserCreated(ILogger logger, string userId, string email);
+    [LoggerMessage(EventId = 3442, Level = LogLevel.Information, Message = "AppUser {UserId} created successfully")]
+    public static partial void LogAppUserCreated(ILogger logger, string userId);
 
-    [LoggerMessage(EventId = 3443, Level = LogLevel.Error, Message = "AppUser creation failed for {Email}. Attempting Identity rollback.")]
-    public static partial void LogAppUserCreationFailed(ILogger logger, string email, Exception ex);
-
-    [LoggerMessage(EventId = 3444, Level = LogLevel.Information, Message = "Identity rollback succeeded for {Email}")]
-    public static partial void LogIdentityRollbackSucceeded(ILogger logger, string email);
-
-    [LoggerMessage(EventId = 3445, Level = LogLevel.Critical, Message = "MANUAL CLEANUP REQUIRED — orphaned Identity user {UserId} for {Email}")]
-    public static partial void LogIdentityRollbackCritical(ILogger logger, string userId, string email);
+    [LoggerMessage(EventId = 3443, Level = LogLevel.Error, Message = "AppUser creation failed; the IAM transaction was rolled back.")]
+    public static partial void LogAppUserCreationFailed(ILogger logger, Exception ex);
 
     [LoggerMessage(EventId = 3446, Level = LogLevel.Error, Message = "Error retrieving current user")]
     public static partial void LogGetCurrentUserError(ILogger logger, Exception ex);
@@ -172,11 +167,29 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 3450, Level = LogLevel.Error, Message = "Failed to get user claims for user: {UserId}")]
     public static partial void LogFailedToGetUserClaims(ILogger logger, string userId);
 
-    [LoggerMessage(EventId = 3451, Level = LogLevel.Error, Message = "Error during login for User: {UserName}")]
-    public static partial void LogLoginError(ILogger logger, string userName, Exception ex);
+    /// <summary>
+    /// A sign-in failed because of a fault, not because of what was typed. Never pass the typed user name or email:
+    /// pass the account id, or <c>none</c> when no account had been found yet.
+    /// </summary>
+    [LoggerMessage(EventId = 3451, Level = LogLevel.Error, Message = "Error during sign-in for user {UserId}")]
+    public static partial void LogLoginError(ILogger logger, string userId, Exception ex);
 
-    [LoggerMessage(EventId = 3453, Level = LogLevel.Error, Message = "Duplicate AppUser tracking detected. UserId={UserId} UserName={UserName} RemoteIp={RemoteIp} UserAgent={UserAgent}")]
-    public static partial void LogDuplicateAppUserTracking(ILogger logger, Exception ex, string? userId, string userName, string remoteIp, string userAgent);
+    /// <summary>
+    /// A sign-in named no account. This is an expected outcome, and what was typed is personal data, so the
+    /// message carries nothing that identifies the person.
+    /// </summary>
+    [LoggerMessage(EventId = 3496, Level = LogLevel.Warning, Message = "Sign-in refused: no account matches the user name")]
+    public static partial void LogSignInUnknownAccount(ILogger logger);
+
+    /// <summary>
+    /// A sign-in found the account and was refused for an expected reason, such as a wrong password, a locked,
+    /// inactive or unconfirmed account.
+    /// </summary>
+    [LoggerMessage(EventId = 3497, Level = LogLevel.Warning, Message = "Sign-in refused for user {UserId}: {Reason}")]
+    public static partial void LogSignInRefused(ILogger logger, string userId, string reason);
+
+    [LoggerMessage(EventId = 3453, Level = LogLevel.Error, Message = "Duplicate AppUser tracking detected. UserId={UserId} RemoteIp={RemoteIp} UserAgent={UserAgent}")]
+    public static partial void LogDuplicateAppUserTracking(ILogger logger, Exception ex, string userId, string remoteIp, string userAgent);
 
     [LoggerMessage(EventId = 3452, Level = LogLevel.Information, Message = "User {UserId} signed out")]
     public static partial void LogUserSignedOut(ILogger logger, string userId);
@@ -208,8 +221,8 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 3460, Level = LogLevel.Information, Message = "Email sent successfully to {To}")]
     public static partial void LogEmailSent(ILogger logger, string to);
 
-    [LoggerMessage(EventId = 3461, Level = LogLevel.Error, Message = "Failed to send email to {To}: {Errors}")]
-    public static partial void LogFailedToSendEmail(ILogger logger, string to, string errors);
+    [LoggerMessage(EventId = 3461, Level = LogLevel.Error, Message = "Failed to send email to user {UserId}: {Errors}")]
+    public static partial void LogFailedToSendEmail(ILogger logger, string userId, string errors);
 
     [LoggerMessage(EventId = 3462, Level = LogLevel.Error, Message = "Error sending email to {To}")]
     public static partial void LogErrorSendingEmail(ILogger logger, string to, Exception ex);

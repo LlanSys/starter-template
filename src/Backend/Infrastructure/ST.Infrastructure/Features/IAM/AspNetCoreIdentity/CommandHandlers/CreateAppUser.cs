@@ -97,18 +97,18 @@ internal sealed class CreateAppUser(
                 return AppResponses.Success("User created successfully.", user.ToAppUserResponse(roles));
             }, ct).ConfigureAwait(false);
 
-            ServiceLogDefinitions.LogAppUserCreated(logger, response.Data!.Id, email);
+            ServiceLogDefinitions.LogAppUserCreated(logger, response.Data!.Id);
             return response;
         }
         catch (AccountCreationRejectedException ex)
         {
             // A rejection after Identity writes must roll back, then become an expected response.
-            ServiceLogDefinitions.LogAppUserCreationWarning(logger, request.Email, ex.Message);
+            ServiceLogDefinitions.LogAppUserCreationWarning(logger, ex.Message);
             return AppResponses.Failure<AppUserResponse>(ex.Message);
         }
         catch (Exception ex)
         {
-            ServiceLogDefinitions.LogAppUserCreationFailed(logger, request.Email, ex);
+            ServiceLogDefinitions.LogAppUserCreationFailed(logger, ex);
             throw;
         }
     }
