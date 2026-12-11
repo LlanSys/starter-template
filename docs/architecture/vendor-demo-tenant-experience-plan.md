@@ -132,7 +132,7 @@ Walkthrough: sign in -> Platform administration -> Modules; open Tenants to assi
 
 ## Control Panel listings and module lifecycle (2026-10-29)
 
-Payments is now a separate implemented module with its own entitlement and API gate. The default workspace receives Payments; demo entry enables all active, implemented modules including Payments. Standard Features navigation is upgraded to a Payments entry at /payments, including uncustomized copied demo/tenant menus. /features/payments remains an alias. Existing custom tenants need an explicit Payments assignment; a Showcase subscription no longer grants payment access.
+Payments is now a separate implemented module with its own entitlement and API gate. The default workspace receives Payments; demo entry enables the active template modules including Payments (a product's own modules are excluded; see [module rollout](module-rollout.md)). Standard Features navigation is upgraded to a Payments entry at /payments, including uncustomized copied demo/tenant menus. /features/payments remains an alias. Existing custom tenants need an explicit Payments assignment; a Showcase subscription no longer grants payment access.
 
 Control Panel now hosts Deployment Stamps, Tenants and Modules in URL-addressable tabs (?tab=stamps|tenants|modules), reusing the same table components as their existing direct routes. Separate Modules/Tenants sidebar shortcuts were removed. Dashboard comes first, followed by workspace modules and an administration section. Demo workspace and Solution Overview sit above the bottom inset. Admin Center and the legacy Features hub also use tables instead of navigation cards.
 

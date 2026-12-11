@@ -29,13 +29,13 @@ internal sealed class ProfileImageStorageHealthCheck(
 
         if (provider.Equals("Azurite", StringComparison.OrdinalIgnoreCase))
         {
-            return await CheckBlobStorageAsync(settings.Azurite, "Azurite profile image storage", cancellationToken)
+            return await CheckBlobStorageAsync(settings.Azurite, "Azurite profile image storage", createIfMissing: true, cancellationToken)
                 .ConfigureAwait(false);
         }
 
         if (provider.Equals("AzureBlob", StringComparison.OrdinalIgnoreCase))
         {
-            return await CheckBlobStorageAsync(settings.AzureBlob, "Azure Blob profile image storage", cancellationToken)
+            return await CheckBlobStorageAsync(settings.AzureBlob, "Azure Blob profile image storage", createIfMissing: false, cancellationToken)
                 .ConfigureAwait(false);
         }
         if (provider.Equals("S3", StringComparison.OrdinalIgnoreCase))
@@ -64,14 +64,26 @@ internal sealed class ProfileImageStorageHealthCheck(
         }
     }
 
+    /// <summary>
+    /// Azure Blob must already have its container: a missing one is a deployment fault worth reporting. The local
+    /// Azurite emulator starts empty and the storage only creates the container on the first upload, so a fresh local
+    /// stack would report unhealthy (503) until someone uploaded a profile picture; for Azurite the probe creates it.
+    /// </summary>
     private static async Task<HealthCheckResult> CheckBlobStorageAsync(
         AzureBlobProfileImageStorageSettings settings,
         string description,
+        bool createIfMissing,
         CancellationToken cancellationToken)
     {
         try
         {
             var containerClient = CreateContainerClient(settings);
+
+            if (createIfMissing)
+            {
+                await containerClient.CreateIfNotExistsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+
             var exists = await containerClient.ExistsAsync(cancellationToken).ConfigureAwait(false);
 
             return exists.Value

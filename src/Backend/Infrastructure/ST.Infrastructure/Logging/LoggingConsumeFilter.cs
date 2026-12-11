@@ -14,12 +14,8 @@ public class LoggingConsumeFilter<T>(ILogger<LoggingConsumeFilter<T>> logger, Ti
 
         var messageType = typeof(T).Name;
         var messageId = context.MessageId?.ToString() ?? "unknown";
-        var retryCount = 0;
-        if (context.Headers.TryGetHeader("MT-Redelivery-Count", out var retryCountValue) &&
-            retryCountValue is not null)
-        {
-            _ = int.TryParse(retryCountValue.ToString(), out retryCount);
-        }
+        // The bus retries in memory (MessageRetryPolicy), so the attempt lives on the retry context, not in a header.
+        var retryCount = context.GetRetryAttempt();
 
         var isRedelivered = false;
         if (context.Headers.TryGetHeader("MT-Redelivered", out var isRedeliveredValue) &&

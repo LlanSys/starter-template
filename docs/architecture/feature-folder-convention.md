@@ -53,7 +53,7 @@ The architecture suite checks compiled use of other contexts' repository contrac
 | Consumer | Dependency and purpose |
 | --- | --- |
 | Shared dashboard and operational tasks | Dashboard summary reads IAM, attention reads ControlPlane, and task assignment records ControlPlane work and checks IAM eligibility. |
-| ControlPlane onboarding, managed support, Demo, staff, and module operations | IAM access supports staged administrator onboarding, scoped workspaces and proxy sessions, platform staff management, and role or entitlement operations. Provisioning readiness checks the IAM and Shared database targets. |
+| ControlPlane onboarding, managed support, Demo, staff, and module operations | IAM access supports staged administrator onboarding, scoped workspaces and proxy sessions, platform staff management, and role or entitlement operations, including [administrator grants for enabled modules](module-rollout.md). Provisioning readiness checks the IAM and Shared database targets. |
 | IAM session, invitation, and account operations | ControlPlane access checks tenant lifecycle, support grants and session targets, and account admission limits. |
 
 Every DbSet entity has explicit configuration. IAM and Shared queries retain tenant/soft-delete filters; ControlPlane's central registry intentionally spans tenants and is permission-protected. New contexts need their own provider migrations and tenant/audit coverage. Use separate public type files named after each type.

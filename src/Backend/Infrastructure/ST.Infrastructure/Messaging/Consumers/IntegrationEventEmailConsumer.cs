@@ -33,7 +33,7 @@ public abstract class IntegrationEventEmailConsumer<TEvent>(
         ArgumentNullException.ThrowIfNull(context, nameof(context));
 
         var evt = context.Message;
-        var retryCount = context.GetRetryCount();
+        var retryAttempt = context.GetRetryAttempt();
         var messageId = context.MessageId?.ToString() ?? Guid.CreateVersion7().ToString();
 
         try
@@ -53,9 +53,9 @@ public abstract class IntegrationEventEmailConsumer<TEvent>(
 
             }, context.CancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (retryCount >= 4)
+        catch (Exception ex) when (MessageRetryPolicy.IsFinalAttempt(context))
         {
-            MessageBusLogDefinitions.LogPermanentEventFailure(logger, typeof(TEvent).Name, retryCount + 1, ex);
+            MessageBusLogDefinitions.LogPermanentEventFailure(logger, typeof(TEvent).Name, retryAttempt + 1, ex);
 
             var failed = FailedMessage.RecordPermanentFailure(
                 timeProvider.GetUtcNow(),
@@ -63,7 +63,7 @@ public abstract class IntegrationEventEmailConsumer<TEvent>(
                 typeof(TEvent).FullName!,
                 JsonSerializer.Serialize(evt),
                 ex.Message,
-                retryCount + 1,
+                retryAttempt,
                 GetType().Name,
                 messageId,
                 ex.StackTrace);
@@ -73,7 +73,7 @@ public abstract class IntegrationEventEmailConsumer<TEvent>(
         }
         catch (Exception ex)
         {
-            MessageBusLogDefinitions.LogTransientEventFailure(logger, typeof(TEvent).Name, retryCount + 1, ex);
+            MessageBusLogDefinitions.LogTransientEventFailure(logger, typeof(TEvent).Name, retryAttempt + 1, ex);
             throw; // let MassTransit retry
         }
     }
