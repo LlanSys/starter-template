@@ -12,6 +12,7 @@ jobs:
   backend:
     name: Backend
     uses: ./.github/workflows/backend-ci.yml
+    secrets: inherit
 
   frontend:
     name: Frontend

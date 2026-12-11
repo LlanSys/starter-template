@@ -2,6 +2,10 @@ name: Backend CI
 
 on:
   workflow_call:
+    secrets:
+      TC_CLOUD_TOKEN:
+        description: Testcontainers Cloud service-account token. Without it, integration-test containers run on the runner's Docker.
+        required: false
   pull_request:
     branches: [main]
     paths:
@@ -40,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      # Only a true/false flag reaches the job; the token itself goes to the setup step alone.
+      TC_CLOUD_ENABLED: ${{ secrets.TC_CLOUD_TOKEN != '' }}
 
     steps:
       - name: Checkout
@@ -68,6 +74,12 @@ jobs:
 
       - name: Run unit tests
         run: dotnet test tests/ST.Tests.Unit/ST.Tests.Unit.csproj --configuration Release --no-restore --logger trx
+
+      - name: Setup Testcontainers Cloud Client
+        if: env.TC_CLOUD_ENABLED == 'true'
+        uses: atomicjar/testcontainers-cloud-setup-action@v1
+        with:
+          token: ${{ secrets.TC_CLOUD_TOKEN }}
 
       - name: Run integration tests
         run: dotnet test tests/ST.Tests.Integration/ST.Tests.Integration.csproj --configuration Release --no-restore --logger trx
