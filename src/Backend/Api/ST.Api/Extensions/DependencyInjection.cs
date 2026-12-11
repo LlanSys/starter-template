@@ -16,6 +16,7 @@ using ST.Application.Exceptions;
 using ST.Domain.Exceptions;
 using ST.Infrastructure.Configuration;
 using ST.Infrastructure.Logging;
+using ST.Infrastructure.Messaging;
 using ST.Infrastructure.Messaging.Consumers;
 using ST.Persistence.Features.IAM.DataContext;
 using ST.Persistence.Features.Shared.DataContext;
@@ -501,30 +502,7 @@ internal static partial class DependencyInjection
 
                         cfg.Host(connectionString);
 
-                        cfg.UseMessageRetry(r =>
-                        {
-                            r.Exponential
-                            (
-                                retryLimit: 5,
-                                minInterval: TimeSpan.FromSeconds(2),
-                                maxInterval: TimeSpan.FromMinutes(2),
-                                intervalDelta: TimeSpan.FromSeconds(10)
-                            );
-
-                            r.Handle<EmailServiceException>();
-                            r.Handle<TimeoutException>();
-                            r.Handle<HttpRequestException>();
-                            // <db:SqlServer>
-                            r.Handle<SqlException>();
-                            // </db:SqlServer>
-                            // <db:PostgreSql>
-                            r.Handle<NpgsqlException>(exception => exception.IsTransient);
-                            // </db:PostgreSql>
-
-                            r.Ignore<ArgumentException>();
-                            r.Ignore<InvalidEmailAddressException>();
-                            r.Ignore<DomainException>();
-                        });
+                        cfg.UseMessageRetry(MessageRetryPolicy.Configure);
 
                         cfg.ConfigureEndpoints(context);
                         cfg.UseMessageScope(context);
@@ -548,28 +526,8 @@ internal static partial class DependencyInjection
 
                         cfg.UseMessageRetry(r =>
                         {
-                            r.Exponential
-                            (
-                                retryLimit: 5,
-                                minInterval: TimeSpan.FromSeconds(2),
-                                maxInterval: TimeSpan.FromMinutes(2),
-                                intervalDelta: TimeSpan.FromSeconds(10)
-                            );
-
-                            r.Handle<EmailServiceException>();
-                            r.Handle<TimeoutException>();
-                            r.Handle<HttpRequestException>();
-                            // <db:SqlServer>
-                            r.Handle<SqlException>();
-                            // </db:SqlServer>
-                            // <db:PostgreSql>
-                            r.Handle<NpgsqlException>(exception => exception.IsTransient);
-                            // </db:PostgreSql>
+                            MessageRetryPolicy.Configure(r);
                             r.Handle<RabbitMqConnectionException>();
-
-                            r.Ignore<ArgumentException>();
-                            r.Ignore<InvalidEmailAddressException>();
-                            r.Ignore<DomainException>();
                         });
 
                         cfg.ConfigureEndpoints(context);
