@@ -14,6 +14,7 @@ on:
       - "tests/ST.Tests.Unit/**"
       - "tests/ST.Tests.Integration/**"
       - ".github/workflows/backend-ci.yml"
+      - ".github/actions/testcontainers-runtime/**"
       - "Directory.*.props"
       - "global.json"
       - "Global.json"
@@ -28,6 +29,7 @@ on:
       - "tests/ST.Tests.Unit/**"
       - "tests/ST.Tests.Integration/**"
       - ".github/workflows/backend-ci.yml"
+      - ".github/actions/testcontainers-runtime/**"
       - "Directory.*.props"
       - "global.json"
       - "Global.json"
@@ -44,8 +46,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-      # Only a true/false flag reaches the job; the token itself goes to the setup step alone.
-      TC_CLOUD_ENABLED: ${{ secrets.TC_CLOUD_TOKEN != '' }}
+      # Testcontainers Cloud is opt-in: the repository variable TESTCONTAINERS_CLOUD_ENABLED=true and the
+      # TC_CLOUD_TOKEN secret. Only a true/false flag reaches the job; the token goes to the runtime step alone.
+      TC_CLOUD_ENABLED: ${{ vars.TESTCONTAINERS_CLOUD_ENABLED == 'true' && secrets.TC_CLOUD_TOKEN != '' }}
 
     steps:
       - name: Checkout
@@ -75,9 +78,10 @@ jobs:
       - name: Run unit tests
         run: dotnet test tests/ST.Tests.Unit/ST.Tests.Unit.csproj --configuration Release --no-restore --logger trx
 
-      - name: Setup Testcontainers Cloud Client
+      # Falls back to the runner's Docker when Testcontainers Cloud cannot run containers (for example, no minutes left).
+      - name: Use Testcontainers Cloud when available
         if: env.TC_CLOUD_ENABLED == 'true'
-        uses: atomicjar/testcontainers-cloud-setup-action@v1
+        uses: ./.github/actions/testcontainers-runtime
         with:
           token: ${{ secrets.TC_CLOUD_TOKEN }}
 
