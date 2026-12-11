@@ -6,6 +6,10 @@ services:
     environment:
       TZ: UTC
       CLAMAV_NO_FRESHCLAMD: "false"
+      # The image checks for new definitions once a day by default, but the API rejects definitions older than
+      # KycDocumentSafety:MaxDefinitionsAgeHours (72). A daily check plus publisher delay, sleep or restarts ran past
+      # that limit and stopped every upload, so check every two hours.
+      FRESHCLAM_CHECKS: "12"
     ports:
       - "127.0.0.1:${CLAMAV_HOST_PORT:-13315}:3310"
     volumes:
