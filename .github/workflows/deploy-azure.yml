@@ -91,6 +91,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      # Only a true/false flag reaches the job; the token itself goes to the setup step alone.
+      TC_CLOUD_ENABLED: ${{ secrets.TC_CLOUD_TOKEN != '' }}
 
     services:
       # <db:SqlServer>
@@ -142,6 +144,12 @@ jobs:
 
       - name: Run Unit Tests
         run: dotnet test tests/ST.Tests.Unit/ST.Tests.Unit.csproj --configuration Release --no-restore --no-build
+
+      - name: Setup Testcontainers Cloud Client
+        if: env.TC_CLOUD_ENABLED == 'true'
+        uses: atomicjar/testcontainers-cloud-setup-action@v1
+        with:
+          token: ${{ secrets.TC_CLOUD_TOKEN }}
 
       - name: Run Integration Tests
         run: dotnet test tests/ST.Tests.Integration/ST.Tests.Integration.csproj --configuration Release --no-restore --no-build

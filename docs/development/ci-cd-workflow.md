@@ -110,6 +110,14 @@ dotnet test tests\ST.Tests.Architecture\ST.Tests.Architecture.csproj --no-restor
 
 The GitHub backend guardrail workflow runs the backend API build and architecture tests in `Release`.
 
+## Testcontainers Cloud
+
+Integration tests start their own containers through Testcontainers (SQL Server, PostgreSQL, Azurite, ClamAV). Testcontainers Cloud runs those containers on remote workers instead of the GitHub runner or a developer workstation.
+
+- **CI.** `backend-ci.yml` and the `Build & Test` job in `deploy-azure.yml` run `atomicjar/testcontainers-cloud-setup-action@v1` just before the integration tests. They run it only when the repository secret `TC_CLOUD_TOKEN` is set. `full-solution-ci.yml` passes the secret to `backend-ci.yml` with `secrets: inherit`. Without the secret, as on fork pull requests, the tests use the runner's own Docker. Service containers declared under `services:` always run on the runner.
+- **Secret.** Create a service-account token in Testcontainers Cloud and store it as the repository (or organization) Actions secret `TC_CLOUD_TOKEN`. Never commit it.
+- **Workstation.** Install and sign in to the Testcontainers Desktop app, then choose its cloud runtime. Testcontainers uses it with no code or configuration change. Docker Desktop stays necessary for the local platform in `ops/local`; only test containers move to the cloud.
+
 ## Workflow Naming Convention
 
 Name workflow files by the boundary they protect.
