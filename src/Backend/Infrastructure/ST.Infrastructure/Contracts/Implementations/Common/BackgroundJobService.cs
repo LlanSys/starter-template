@@ -4,12 +4,7 @@ using ST.Infrastructure.Jobs;
 using ST.Infrastructure.Logging;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Quartz;
-using System;
-using System.Collections.Generic;
-using System.Reflection.Metadata;
-using System.Text;
 using System.Text.Json;
 using TriggerBuilder = Quartz.TriggerBuilder;
 
@@ -21,15 +16,7 @@ internal sealed class BackgroundJobService(ISchedulerFactory _schedulerFactory, 
     {
         try
         {
-            // Get the type for serialization/deserialization later
-            var type = request.GetType();
-
-            var job = JobBuilder.Create<MediatorSerializedJob>()
-                .WithIdentity($"{type.Name}_{Guid.CreateVersion7()}", "MediatRGroup")
-                .UsingJobData("CommandData", JsonSerializer.Serialize(request))
-                .UsingJobData("CommandType", type.AssemblyQualifiedName!)
-                .UsingJobData("TenantId", tenant.TenantId.ToString())
-                .Build();
+            var job = BuildJob(request);
 
             var trigger = TriggerBuilder.Create()
                 .StartNow()
@@ -53,16 +40,10 @@ internal sealed class BackgroundJobService(ISchedulerFactory _schedulerFactory, 
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var type = request.GetType();
         var scheduler = await _schedulerFactory.GetScheduler(ct).ConfigureAwait(false);
 
         // Define the Job
-        var job = JobBuilder.Create<MediatorSerializedJob>()
-            .WithIdentity($"{type.Name}_{Guid.CreateVersion7()}", "MediatRGroup")
-            .UsingJobData("CommandData", JsonSerializer.Serialize(request))
-            .UsingJobData("CommandType", type.AssemblyQualifiedName!)
-            .UsingJobData("TenantId", tenant.TenantId.ToString())
-            .Build();
+        var job = BuildJob(request);
 
         // Define the Trigger (Execute now)
         var trigger = TriggerBuilder.Create()
@@ -73,5 +54,19 @@ internal sealed class BackgroundJobService(ISchedulerFactory _schedulerFactory, 
         await scheduler.ScheduleJob(job, trigger, cancellationToken: ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Builds the Quartz job for a request. The request is serialized as its runtime type: serializing it through
+    /// the <see cref="IRequest"/> interface wrote no properties, so every queued command ran with empty fields.
+    /// </summary>
+    internal IJobDetail BuildJob(IRequest request)
+    {
+        var type = request.GetType();
 
+        return JobBuilder.Create<MediatorSerializedJob>()
+            .WithIdentity($"{type.Name}_{Guid.CreateVersion7()}", "MediatRGroup")
+            .UsingJobData("CommandData", JsonSerializer.Serialize(request, type))
+            .UsingJobData("CommandType", type.AssemblyQualifiedName!)
+            .UsingJobData("TenantId", tenant.TenantId.ToString())
+            .Build();
+    }
 }
