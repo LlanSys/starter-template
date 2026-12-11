@@ -1,0 +1,75 @@
+name: Testcontainers runtime
+description: >-
+  Starts the Testcontainers Cloud agent and checks that it can run a container.
+  When it cannot (no Cloud Runtime minutes left, an outage, a revoked token), it
+  stops the agent and points Testcontainers back at the runner's Docker, so the
+  integration tests run there instead of failing.
+
+inputs:
+  token:
+    description: Testcontainers Cloud service-account token.
+    required: true
+  probe-timeout-seconds:
+    description: How long the agent may take to run the probe container before the runner's Docker is used instead.
+    required: false
+    default: "180"
+
+outputs:
+  runtime:
+    description: "Where the test containers run: cloud or runner."
+    value: ${{ steps.probe.outputs.runtime }}
+
+runs:
+  using: composite
+  steps:
+    - name: Start Testcontainers Cloud agent
+      id: agent
+      continue-on-error: true
+      uses: atomicjar/testcontainers-cloud-setup-action@v1
+      with:
+        token: ${{ inputs.token }}
+        logfile: ${{ runner.temp }}/testcontainers-cloud-agent.log
+
+    - name: Check the agent can run a container
+      id: probe
+      shell: bash
+      env:
+        AGENT_STARTED: ${{ steps.agent.outcome == 'success' }}
+        AGENT_LOG: ${{ runner.temp }}/testcontainers-cloud-agent.log
+        PROBE_TIMEOUT: ${{ inputs.probe-timeout-seconds }}
+      run: |
+        properties="$HOME/.testcontainers.properties"
+
+        use_runner_docker() {
+          echo "::warning title=Testcontainers Cloud unavailable::$1 Integration-test containers run on the runner's Docker instead."
+          pkill -f tcc-agent 2>/dev/null || true
+          # The agent points Testcontainers at itself through tc.host; without it, Testcontainers uses the local Docker socket.
+          [ -f "$properties" ] && sed -i '/^tc\.host=/d' "$properties"
+          docker context use default >/dev/null 2>&1 || true
+          if [ -s "$AGENT_LOG" ]; then
+            echo "::group::Testcontainers Cloud agent log"
+            cat "$AGENT_LOG"
+            echo "::endgroup::"
+          fi
+          echo "runtime=runner" >> "$GITHUB_OUTPUT"
+          echo "Testcontainers runtime: **runner Docker** (fallback). $1" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        }
+
+        [ "$AGENT_STARTED" = "true" ] || use_runner_docker "The agent did not start."
+
+        host=""
+        for _ in $(seq 1 30); do
+          host=$(sed -n 's/^tc\.host=//p' "$properties" 2>/dev/null | tail -n 1)
+          [ -n "$host" ] && break
+          sleep 1
+        done
+        [ -n "$host" ] || use_runner_docker "The agent did not publish its endpoint."
+
+        # Running a container needs a cloud worker, so this fails when no Cloud Runtime minutes are left.
+        if ! DOCKER_HOST="$host" timeout "$PROBE_TIMEOUT" docker run --rm alpine:3.22 true; then
+          use_runner_docker "The agent could not run a probe container."
+        fi
+
+        echo "runtime=cloud" >> "$GITHUB_OUTPUT"
+        echo "Testcontainers runtime: **Testcontainers Cloud**." >> "$GITHUB_STEP_SUMMARY"

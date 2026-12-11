@@ -102,7 +102,7 @@ For the current server-side sign-in flow, provider redirects terminate on the **
 - [ ] Confirm callback HTTPS origin/audience, central ControlPlane connection, registry pulls, secret ownership and the dedicated runtime's stamp binding. Provision one workspace per isolated stamp.
 - [ ] Exercise live deployment, signed success, reported failure, interrupted-run timeout, retry, duplicate/stale callbacks, and originating-workspace invitation delivery.
 - [ ] Rehearse backup/restore and cutover/rollback using the deployment's real data, Data Protection key access, private assets and queued work. Record measured recovery objectives. Follow [backup/restore](../architecture/tenant-backup-restore.md) and [stamp migration](../architecture/stamp-migration-runbook.md).
-- [ ] Add the Actions secret `TC_CLOUD_TOKEN` (a Testcontainers Cloud service-account token) so integration-test containers run in Testcontainers Cloud. Without it, they run on the runner's Docker. See [Testcontainers Cloud](ci-cd-workflow.md#testcontainers-cloud).
+- [ ] Decide whether integration tests use Testcontainers Cloud in CI. It is off unless the repository variable `TESTCONTAINERS_CLOUD_ENABLED=true` and the Actions secret `TC_CLOUD_TOKEN` (a service-account token) are both set. It falls back to the runner's Docker when the account cannot run containers. See [Testcontainers Cloud](ci-cd-workflow.md#testcontainers-cloud).
 
 ## 9. Acceptance and sign-off
 
