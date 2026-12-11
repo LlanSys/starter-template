@@ -125,6 +125,7 @@ This file is the canonical source of truth and working contract for AI coding to
 - Keep MassTransit on the approved shared 8.x pin defined in `Directory.Packages.props` with exact central package ranges.
 - Account responses and token claims are domain-neutral. Use AppUserMapping for backend account DTOs and LoginResponseMapping for UI login fallbacks; preserve tenant, session, permission and MFA state.
 - Administrative endpoints require permission-based authorization in addition to `[Authorize]`.
+- Modules in `DeployedModuleManifest` can be enabled for any workspace. Enabling one grants its available permissions to the setup-owned Tenant Administrator role only, through `IWorkspaceAdministratorAccess`; a worker on the owning stamp retries. See docs/architecture/module-rollout.md.
 - Resolve API authority from the live account, role memberships, direct grants, active permission definitions and module entitlements. Display role names never grant permissions. Tenant delegation is bounded by the actor's active grants, and protected administrator roles are maintained by trusted setup.
 - Admin MFA enforcement is intentional; non-admin MFA can be policy-driven.
 - Session lifecycle must expire cleanly, warn before timeout, and avoid stale UI state.

@@ -47,6 +47,8 @@ internal sealed class EnterDemoHandler(IControlPlaneUnitOfWork controlPlane, IHt
         }
 
         var activeModules = await controlPlane.Modules.ListAsync(query => query.Where(module => module.IsActive && !module.IsRetired), cancellationToken).ConfigureAwait(false);
+        // Deliberately not DeployedModuleManifest: a product's own modules may have no demo fixture for reset to clear, or may
+        // call paid providers. An operator can still add one to the demo workspace from the Control Panel.
         var ready = activeModules.Where(module => module.Key.Equals("Core", StringComparison.OrdinalIgnoreCase)
             || module.Key.Equals("IAM", StringComparison.OrdinalIgnoreCase) || module.Key.Equals("Showcase", StringComparison.OrdinalIgnoreCase) || module.Key.Equals("Payments", StringComparison.OrdinalIgnoreCase)).ToArray();
 

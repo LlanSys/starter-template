@@ -33,6 +33,7 @@ public sealed class ContextDependencyTests
             InfrastructureFeatures + "ControlPlane.Modules.ApplyRoleTemplateHandler",
             InfrastructureFeatures + "ControlPlane.Modules.EffectiveModulePolicy",
             InfrastructureFeatures + "ControlPlane.Provisioning.TenantWorkspaceProvisioner",
+            InfrastructureFeatures + "ControlPlane.Provisioning.WorkspaceAdministratorAccess",
             InfrastructureFeatures + "ControlPlane.Staff.PlatformStaffService",
             InfrastructureFeatures + "ControlPlane.Support.SupportHandler",
             InfrastructureFeatures + "ControlPlane.Tenants.Services.AdministratorInvitationService"

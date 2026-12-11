@@ -162,6 +162,8 @@ public static class DependencyInjection
         services.AddScoped<IDemoFixture, NavigationDemoFixture>();
         services.AddScoped<ISupportSessionGuard, SupportSessionGuard>();
         services.AddScoped<ITenantWorkspaceProvisioner, TenantWorkspaceProvisioner>();
+        services.AddScoped<IWorkspaceAdministratorAccess, WorkspaceAdministratorAccess>();
+        services.AddHostedService<WorkspaceAdministratorAccessWorker>();
         services.AddSingleton(JsonSerializerOptionsFactory.Create());
         services.Configure<ObservabilitySettings>(configuration.GetSection(ObservabilitySettings.SectionName));
         services.Configure<AuthProviderSettings>(configuration.GetSection(AuthProviderSettings.SectionName));

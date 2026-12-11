@@ -39,5 +39,12 @@ public sealed class EffectiveModuleAccess
         if (InactivePrivatePermissions.Contains(key)) return false;
         return Modules.Contains(PrivatePermissionModules.TryGetValue(key, out var owner) ? owner : key.StartsWith("payments.", StringComparison.OrdinalIgnoreCase) ? "payments" : "iam");
     }
+    /// <summary>Catalogue permissions the workspace can use now; every key also passes <see cref="PermissionAvailable"/>.</summary>
+    public IReadOnlyList<string> AvailablePermissionKeys => Catalogue
+        .Where(entry => entry.Kind == ModuleCatalogueKind.Permission && EntryAvailable(entry) && PermissionAvailable(entry.Key))
+        .Select(entry => entry.Key)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
     public IReadOnlyList<ModuleCatalogueEntry> AvailablePages => Catalogue.Where(x => x.Kind == ModuleCatalogueKind.Page && EntryAvailable(x)).ToArray();
 }
