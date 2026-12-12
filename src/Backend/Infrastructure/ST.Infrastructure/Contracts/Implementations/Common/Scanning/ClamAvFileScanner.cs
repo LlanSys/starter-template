@@ -7,26 +7,31 @@ using System.Text;
 using System.Security.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ST.Application.Features.ControlPlane.Kyc.Contracts;
+using ST.Application.Contracts.Interfaces.Common;
 using ST.Infrastructure.Configuration;
 
-namespace ST.Infrastructure.Features.ControlPlane.Kyc;
+namespace ST.Infrastructure.Contracts.Implementations.Common.Scanning;
 
-internal sealed partial class ClamAvKycDocumentScanner(
-    IOptions<KycDocumentSafetySettings> options,
-    IOptions<KycDocumentStorageSettings> storageOptions,
+/// <summary>
+/// Streams a file to clamd (INSTREAM) and maps the reply. The definitions must be fresh and unchanged across the
+/// scan, otherwise the result is Unavailable, never Clean. Connection failures and timeouts are Unavailable too.
+/// </summary>
+internal sealed partial class ClamAvFileScanner(
+    IOptions<FileScanningSettings> options,
     TimeProvider clock,
-    ILogger<ClamAvKycDocumentScanner> logger) : IKycDocumentScanner
+    ILogger<ClamAvFileScanner> logger) : IFileScanner
 {
-    public async Task<KycScanResult> ScanAsync(Stream content, CancellationToken cancellationToken)
+    public async Task<FileScanResult> ScanAsync(Stream content, long maxBytes, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
         var settings = options.Value;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(settings.TimeoutSeconds), clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
 
         try
         {
-            var version = await CommandAsync("VERSION", null, linked.Token).ConfigureAwait(false);
+            var version = await CommandAsync("VERSION", null, maxBytes, linked.Token).ConfigureAwait(false);
             var parts = version.Split('/');
             var now = clock.GetUtcNow();
 
@@ -38,32 +43,32 @@ internal sealed partial class ClamAvKycDocumentScanner(
                 || definitionsAt > now.AddMinutes(5)
                 || now - definitionsAt > TimeSpan.FromHours(settings.MaxDefinitionsAgeHours))
             {
-                return new(KycScanVerdict.Unavailable, "ClamAV", "", null, "definitions-unavailable");
+                return new(FileScanVerdict.Unavailable, "ClamAV", "", null, "definitions-unavailable");
             }
 
-            var response = await CommandAsync("INSTREAM", content, linked.Token).ConfigureAwait(false);
+            var response = await CommandAsync("INSTREAM", content, maxBytes, linked.Token).ConfigureAwait(false);
 
-            if (!string.Equals(version, await CommandAsync("VERSION", null, linked.Token).ConfigureAwait(false), StringComparison.Ordinal))
+            if (!string.Equals(version, await CommandAsync("VERSION", null, maxBytes, linked.Token).ConfigureAwait(false), StringComparison.Ordinal))
             {
-                return new(KycScanVerdict.Unavailable, parts[0], parts[1], definitionsAt, "definitions-changed");
+                return new(FileScanVerdict.Unavailable, parts[0], parts[1], definitionsAt, "definitions-changed");
             }
 
             var verdict = response switch
             {
-                "stream: OK" => KycScanVerdict.Clean,
+                "stream: OK" => FileScanVerdict.Clean,
                 _ when response.EndsWith(" FOUND", StringComparison.Ordinal)
                     && (response.Contains("Encrypted", StringComparison.OrdinalIgnoreCase)
-                        || response.Contains("Limits.Exceeded", StringComparison.OrdinalIgnoreCase)) => KycScanVerdict.Blocked,
-                _ when response.EndsWith(" FOUND", StringComparison.Ordinal) => KycScanVerdict.Unsafe,
-                _ when response.Contains("size limit exceeded", StringComparison.OrdinalIgnoreCase) => KycScanVerdict.Blocked,
-                _ => KycScanVerdict.Unavailable
+                        || response.Contains("Limits.Exceeded", StringComparison.OrdinalIgnoreCase)) => FileScanVerdict.Blocked,
+                _ when response.EndsWith(" FOUND", StringComparison.Ordinal) => FileScanVerdict.Unsafe,
+                _ when response.Contains("size limit exceeded", StringComparison.OrdinalIgnoreCase) => FileScanVerdict.Blocked,
+                _ => FileScanVerdict.Unavailable
             };
 
             return new(verdict, parts[0], parts[1], definitionsAt, verdict switch
             {
-                KycScanVerdict.Clean => "clean",
-                KycScanVerdict.Unsafe => "unsafe-content",
-                KycScanVerdict.Blocked => "unscannable-content",
+                FileScanVerdict.Clean => "clean",
+                FileScanVerdict.Unsafe => "unsafe-content",
+                FileScanVerdict.Blocked => "unscannable-content",
                 _ => "scanner-unavailable"
             });
         }
@@ -75,11 +80,11 @@ internal sealed partial class ClamAvKycDocumentScanner(
             }
 
             LogUnavailable(logger, exception);
-            return new(KycScanVerdict.Unavailable, "ClamAV", "", null, "scanner-unavailable");
+            return new(FileScanVerdict.Unavailable, "ClamAV", "", null, "scanner-unavailable");
         }
     }
 
-    private async Task<string> CommandAsync(string command, Stream? content, CancellationToken cancellationToken)
+    private async Task<string> CommandAsync(string command, Stream? content, long maxBytes, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         using var client = new TcpClient();
@@ -90,12 +95,13 @@ internal sealed partial class ClamAvKycDocumentScanner(
         {
             await using var tls = new SslStream(network, leaveInnerStreamOpen: true);
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = settings.Host }, cancellationToken).ConfigureAwait(false);
-            return await ExchangeAsync(tls, command, content, cancellationToken).ConfigureAwait(false);
+            return await ExchangeAsync(tls, command, content, maxBytes, cancellationToken).ConfigureAwait(false);
         }
-        return await ExchangeAsync(network, command, content, cancellationToken).ConfigureAwait(false);
+        return await ExchangeAsync(network, command, content, maxBytes, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> ExchangeAsync(Stream connection, string command, Stream? content, CancellationToken cancellationToken)
+    private static async Task<string> ExchangeAsync(Stream connection, string command, Stream? content, long maxBytes,
+        CancellationToken cancellationToken)
     {
         await connection.WriteAsync(Encoding.ASCII.GetBytes($"z{command}\0"), cancellationToken).ConfigureAwait(false);
 
@@ -113,7 +119,7 @@ internal sealed partial class ClamAvKycDocumentScanner(
                 {
                     total += read;
 
-                    if (total > storageOptions.Value.MaxFileBytes)
+                    if (total > maxBytes)
                     {
                         throw new IOException("Scan stream exceeded its configured bound.");
                     }
@@ -148,6 +154,6 @@ internal sealed partial class ClamAvKycDocumentScanner(
         throw new IOException("Scanner response exceeded its configured bound.");
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "KYC document scanner is unavailable.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "File scanner is unavailable.")]
     private static partial void LogUnavailable(ILogger logger, Exception exception);
 }

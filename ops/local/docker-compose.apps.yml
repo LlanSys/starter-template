@@ -48,8 +48,8 @@ services:
       DataProtection__RedisKeyRingConnectionString: redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in ops/local/.env},abortConnect=false
       DataProtection__RedisKeyRingKey: StarterTemplate-DataProtection-Keys
       DataProtection__KeyEncryptionMode: None
-      KycDocumentSafety__Host: clamav
-      KycDocumentSafety__Port: "3310"
+      FileScanning__Host: clamav
+      FileScanning__Port: "3310"
       KycDocuments__Provider: Azurite
       KycDocuments__ContainerName: kyc-documents
       KycDocuments__ConnectionString: DefaultEndpointsProtocol=http;AccountName=${AZURITE_ACCOUNT_NAME:?Set AZURITE_ACCOUNT_NAME in ops/local/.env};AccountKey=${AZURITE_ACCOUNT_KEY:?Set AZURITE_ACCOUNT_KEY in ops/local/.env};BlobEndpoint=http://azurite:10000/${AZURITE_ACCOUNT_NAME};

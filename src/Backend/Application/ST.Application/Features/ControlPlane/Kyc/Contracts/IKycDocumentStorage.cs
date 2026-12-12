@@ -1,8 +1,6 @@
+using ST.Application.Contracts.Interfaces.Common;
+
 namespace ST.Application.Features.ControlPlane.Kyc.Contracts;
 
-public interface IKycDocumentStorage
-{
-    Task SaveAsync(string key, Stream content, string contentType, CancellationToken cancellationToken);
-    Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken);
-    Task DeleteAsync(string key, CancellationToken cancellationToken);
-}
+/// <summary>The private KYC originals store. Erasure and lifecycle operations live on <see cref="IKycEvidenceLifecycleStorage"/>.</summary>
+public interface IKycDocumentStorage : IObjectStorage;
