@@ -261,7 +261,7 @@ public sealed class SignInLogPrivacyTests
             get; set;
         }
 
-        public override Task<IdentitySignInResult> PasswordSignInAsync(string userName, string password,
+        public override Task<IdentitySignInResult> PasswordSignInAsync(AppUser user, string password,
             bool isPersistent, bool lockoutOnFailure)
         {
             return Failure is null ? Task.FromResult(Result) : Task.FromException<IdentitySignInResult>(Failure);
