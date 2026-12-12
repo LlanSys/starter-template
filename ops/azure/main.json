@@ -1019,7 +1019,7 @@
             "otlpHeadersSecretName": "otlp-headers",
             "otlpHeadersSecret": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', variables('otlpHeadersSecretName'), 'value', parameters('otlpHeaders'))))]",
             "otlpHeadersEnv": "[if(empty(parameters('otlpHeaders')), createArray(), createArray(createObject('name', 'Observability__Otlp__Headers', 'secretRef', variables('otlpHeadersSecretName'))))]",
-            "kycScannerEnv": "[if(or(empty(parameters('kycScannerHost')), empty(parameters('storageAccountName'))), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort'))), createObject('name', 'KycDocuments__Provider', 'value', 'AzureBlob'), createObject('name', 'KycDocuments__ContainerUri', 'value', format('https://{0}.blob.{1}/kyc-documents', parameters('storageAccountName'), environment().suffixes.storage))))]"
+            "kycScannerEnv": "[if(or(empty(parameters('kycScannerHost')), empty(parameters('storageAccountName'))), createArray(), createArray(createObject('name', 'FileScanning__Provider', 'value', 'ClamAv'), createObject('name', 'FileScanning__Host', 'value', parameters('kycScannerHost')), createObject('name', 'FileScanning__Port', 'value', string(parameters('kycScannerPort'))), createObject('name', 'KycDocuments__Provider', 'value', 'AzureBlob'), createObject('name', 'KycDocuments__ContainerUri', 'value', format('https://{0}.blob.{1}/kyc-documents', parameters('storageAccountName'), environment().suffixes.storage))))]"
           },
           "resources": [
             {
@@ -1299,7 +1299,7 @@
             }
           },
           "variables": {
-            "kycScannerSettings": "[if(or(empty(parameters('kycScannerHost')), empty(parameters('storageAccountName'))), createArray(), createArray(createObject('name', 'KycDocumentSafety__Provider', 'value', 'ClamAv'), createObject('name', 'KycDocumentSafety__Host', 'value', parameters('kycScannerHost')), createObject('name', 'KycDocumentSafety__Port', 'value', string(parameters('kycScannerPort'))), createObject('name', 'KycDocuments__Provider', 'value', 'AzureBlob'), createObject('name', 'KycDocuments__ContainerUri', 'value', format('https://{0}.blob.{1}/kyc-documents', parameters('storageAccountName'), environment().suffixes.storage))))]"
+            "kycScannerSettings": "[if(or(empty(parameters('kycScannerHost')), empty(parameters('storageAccountName'))), createArray(), createArray(createObject('name', 'FileScanning__Provider', 'value', 'ClamAv'), createObject('name', 'FileScanning__Host', 'value', parameters('kycScannerHost')), createObject('name', 'FileScanning__Port', 'value', string(parameters('kycScannerPort'))), createObject('name', 'KycDocuments__Provider', 'value', 'AzureBlob'), createObject('name', 'KycDocuments__ContainerUri', 'value', format('https://{0}.blob.{1}/kyc-documents', parameters('storageAccountName'), environment().suffixes.storage))))]"
           },
           "resources": [
             {

@@ -158,7 +158,7 @@ The detailed contract and local acceptance evidence are in [UI conventions](ui-c
 ## Account admission and evidence safety
 
 - [ ] Confirm MaxUsers policy: non-deleted humans include inactive/setup accounts; zero is unlimited. Keep proxy kind server-owned and preserve the tenant-scoped identity indexes and transactional admission store.
-- [ ] Allocate a distinct ClamAV host port, signature volume and private endpoint. Configure `KycDocumentSafety` in each runtime; preserve UTC, encrypted/limit alerts, freshness checks and fail-closed gates.
+- [ ] Allocate a distinct ClamAV host port, signature volume and private endpoint. Configure `FileScanning` (scanner) and `KycDocumentSafety` (KYC queue) in each runtime and use the shared `IObjectStorage`/`IFileScanner` for product uploads ([file storage and scanning](file-storage-and-scanning.md)); preserve UTC, encrypted/limit alerts, freshness checks and fail-closed gates.
 - [ ] Verify synthetic clean/unsafe/encrypted uploads, scanner outage/recovery, reviewer permissions and legacy evidence scan backlog. Confirm no public originals and no manual clean bypass.
 - [ ] Use the guarded upgrade workflow with writers paused. Resolve same-workspace duplicate emails explicitly before the new unique index. See [upgrade and safety runbook](account-admission-and-kyc-safety.md).
 

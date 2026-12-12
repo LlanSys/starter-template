@@ -28,6 +28,8 @@ using ST.Domain.Shared.Contracts.Settings;
 using ST.Infrastructure.Configuration;
 using ST.Infrastructure.Observability;
 using ST.Infrastructure.Contracts.Implementations.Common;
+using ST.Infrastructure.Contracts.Implementations.Common.Scanning;
+using ST.Infrastructure.Contracts.Implementations.Common.Storage;
 using ST.Infrastructure.Contracts.Implementations.Settings;
 using ST.Infrastructure.Contracts.Implementations.Caching;
 using ST.Infrastructure.Features.IAM.ExternalSignIn.Services;
@@ -116,8 +118,8 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(KycDocumentStorageSettings.SectionName))
             .ValidateDataAnnotations()
             .Validate(settings => settings.HasValidDocumentTypes(), "KycDocuments:DocumentTypes requires unique stable keys and valid names.")
-            .Validate(settings => Enum.TryParse<KycDocumentStorageProvider>(settings.Provider, true, out var provider)
-                && Enum.IsDefined(provider), "KycDocuments:Provider must be Azurite or AzureBlob.")
+            .Validate(settings => ObjectStorageFactory.TryParseProvider(settings.Provider, out var provider)
+                && provider != ObjectStorageProvider.Local, "KycDocuments:Provider must be Azurite or AzureBlob.")
             .Validate(settings => !string.IsNullOrWhiteSpace(settings.ErasureLedgerContainerName)
                 && !settings.ContainerName.Equals(settings.ErasureLedgerContainerName, StringComparison.OrdinalIgnoreCase),
                 "KYC originals and the erasure ledger require different container names.")
@@ -131,10 +133,9 @@ public static class DependencyInjection
         services.AddOptions<KycDocumentSafetySettings>()
             .Bind(configuration.GetSection(KycDocumentSafetySettings.SectionName))
             .ValidateDataAnnotations()
-            .Validate(settings => string.Equals(settings.Provider, "ClamAv", StringComparison.OrdinalIgnoreCase), "KYC safety provider must be ClamAv.")
             .ValidateOnStart();
 
-        services.AddScoped<IKycDocumentScanner, ClamAvKycDocumentScanner>();
+        AddFileStorageAndScanning(services, configuration);
         services.AddSingleton<IKycDocumentSafetyProcessor, KycDocumentSafetyProcessor>();
         services.AddHostedService<KycDocumentSafetyWorker>();
         services.AddHostedService<KycRetentionWorker>();
@@ -786,6 +787,23 @@ public static class DependencyInjection
             ProfileImageStorageProvider.S3 => IsS3ProfileImageStorageConfigured(settings.S3),
             _ => false
         };
+    }
+
+    /// <summary>
+    /// Shared private object storage and malware scanning. Features build an <see cref="ObjectStorageLocation"/> from
+    /// their own settings and call <see cref="ObjectStorageFactory"/>; every scan goes through <see cref="IFileScanner"/>.
+    /// </summary>
+    private static void AddFileStorageAndScanning(IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton<ObjectStorageFactory>();
+        services.AddOptions<FileScanningSettings>()
+            .Bind(configuration.GetSection(FileScanningSettings.SectionName))
+            .ValidateDataAnnotations()
+            .Validate(settings => FileScanningSettings.TryParseProvider(settings.Provider, out _), "FileScanning:Provider must be ClamAv.")
+            .Validate(_ => !FileScanningSettings.HasLegacyKycKeys(configuration), FileScanningSettings.LegacyKycKeysMessage)
+            .ValidateOnStart();
+
+        services.TryAddSingleton<IFileScanner, ClamAvFileScanner>();
     }
 
     private static bool IsAzureBlobProfileImageStorageConfigured(ProfileImageStorageSettings settings)

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using ST.Application.Contracts.Interfaces.Common;
 using ST.Application.Features.ControlPlane.Kyc.Contracts;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Kyc.Enums;
@@ -69,7 +70,7 @@ internal sealed partial class KycDocumentSafetyProcessor(IServiceScopeFactory sc
 
                 var storage = scope.ServiceProvider.GetRequiredService<IKycDocumentStorage>();
                 var ledger = scope.ServiceProvider.GetRequiredService<IKycEvidenceLifecycleStorage>();
-                KycScanResult result;
+                FileScanResult result;
 
                 try
                 {
@@ -89,19 +90,20 @@ internal sealed partial class KycDocumentSafetyProcessor(IServiceScopeFactory sc
                         document.Sha256, storageOptions.Value.MaxFileBytes, cancellationToken).ConfigureAwait(false);
 
                     result = verified is null
-                        ? new(KycScanVerdict.Blocked, "Integrity", "", null, "content-unavailable-or-changed")
-                        : await scope.ServiceProvider.GetRequiredService<IKycDocumentScanner>().ScanAsync(verified, cancellationToken).ConfigureAwait(false);
+                        ? new(FileScanVerdict.Blocked, "Integrity", "", null, "content-unavailable-or-changed")
+                        : await scope.ServiceProvider.GetRequiredService<IFileScanner>()
+                            .ScanAsync(verified, storageOptions.Value.MaxFileBytes, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception exception) when (exception is RequestFailedException or IOException or HttpRequestException)
                 {
                     LogFailure(logger, exception);
-                    result = new(KycScanVerdict.Unavailable, "Storage", "", null, "storage-unavailable");
+                    result = new(FileScanVerdict.Unavailable, "Storage", "", null, "storage-unavailable");
                 }
                 var status = result.Verdict switch
                 {
-                    KycScanVerdict.Clean => KycDocumentSafetyStatus.Clean,
-                    KycScanVerdict.Unsafe => KycDocumentSafetyStatus.Unsafe,
-                    KycScanVerdict.Blocked => KycDocumentSafetyStatus.Blocked,
+                    FileScanVerdict.Clean => KycDocumentSafetyStatus.Clean,
+                    FileScanVerdict.Unsafe => KycDocumentSafetyStatus.Unsafe,
+                    FileScanVerdict.Blocked => KycDocumentSafetyStatus.Blocked,
                     _ => KycDocumentSafetyStatus.Failed
                 };
 

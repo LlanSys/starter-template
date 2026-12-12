@@ -30,6 +30,8 @@ using ST.Persistence.Features.ControlPlane.DataContext;
 using ST.SharedKernel.Dtos.Common;
 using ST.SharedKernel.Features.ControlPlane.Kyc.Dtos;
 using ST.Tests.Integration.TestFixtures;
+using ST.Application.Contracts.Interfaces.Common;
+using ST.Infrastructure.Contracts.Implementations.Common.Scanning;
 
 namespace ST.Tests.Integration.ControlPlane;
 
@@ -56,9 +58,9 @@ public sealed class KycEvidenceTests(StarterTemplateWebApplicationFactory factor
                 // This synthetic matrix deliberately exceeds the normal 20 uploads/hour budget.
                 ["RateLimiting:FileUploadPolicy:PermitLimit"] = "100",
                 ["RateLimiting:FileUploadPolicy:QueueLimit"] = "0",
-                ["KycDocumentSafety:Host"] = scanner.Host,
-                ["KycDocumentSafety:Port"] = scanner.Port.ToString(),
-                ["KycDocumentSafety:TimeoutSeconds"] = "120",
+                ["FileScanning:Host"] = scanner.Host,
+                ["FileScanning:Port"] = scanner.Port.ToString(),
+                ["FileScanning:TimeoutSeconds"] = "120",
                 ["KycDocuments:Provider"] = "Azurite",
                 ["KycDocuments:ConnectionString"] = connection,
                 ["KycDocuments:ContainerName"] = "kyc-certification",
@@ -72,10 +74,9 @@ public sealed class KycEvidenceTests(StarterTemplateWebApplicationFactory factor
                 {
                     services.Remove(hosted);
                 }
-                services.AddScoped<IKycDocumentScanner>(provider => new FailureSwitchScanner(
-                    new ClamAvKycDocumentScanner(provider.GetRequiredService<IOptions<KycDocumentSafetySettings>>(),
-                        provider.GetRequiredService<IOptions<KycDocumentStorageSettings>>(), TimeProvider.System,
-                        NullLogger<ClamAvKycDocumentScanner>.Instance), () => scannerUnavailable));
+                services.AddSingleton<IFileScanner>(provider => new FailureSwitchScanner(
+                    new ClamAvFileScanner(provider.GetRequiredService<IOptions<FileScanningSettings>>(), TimeProvider.System,
+                        NullLogger<ClamAvFileScanner>.Instance), () => scannerUnavailable));
             }));
 
         var tenant = Guid.CreateVersion7();
@@ -502,13 +503,13 @@ public sealed class KycEvidenceTests(StarterTemplateWebApplicationFactory factor
         }
         return form;
     }
-    private sealed class FailureSwitchScanner(IKycDocumentScanner inner, Func<bool> unavailable) : IKycDocumentScanner
+    private sealed class FailureSwitchScanner(IFileScanner inner, Func<bool> unavailable) : IFileScanner
     {
-        public Task<KycScanResult> ScanAsync(Stream content, CancellationToken cancellationToken)
+        public Task<FileScanResult> ScanAsync(Stream content, long maxBytes, CancellationToken cancellationToken)
         {
             return unavailable()
-                ? Task.FromResult(new KycScanResult(KycScanVerdict.Unavailable, "Test dependency outage", "", null, "scanner-unavailable"))
-                : inner.ScanAsync(content, cancellationToken);
+                ? Task.FromResult(new FileScanResult(FileScanVerdict.Unavailable, "Test dependency outage", "", null, "scanner-unavailable"))
+                : inner.ScanAsync(content, maxBytes, cancellationToken);
         }
     }
 }

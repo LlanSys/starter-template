@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ST.Application.Features.ControlPlane.Kyc.Contracts;
+using ST.Application.Contracts.Interfaces.Common;
 using ST.Infrastructure.Configuration;
-using ST.Infrastructure.Features.ControlPlane.Kyc;
+using ST.Infrastructure.Contracts.Implementations.Common.Scanning;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 namespace ST.Tests.Integration.TestFixtures;
@@ -55,15 +55,15 @@ public sealed class KycScannerFixture : IAsyncLifetime
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var reload = await _container.ExecAsync(new[] { "clamdscan", "--reload" }, deadline.Token);
         Assert.Equal(0, reload.ExitCode);
-        var verifier = new ClamAvKycDocumentScanner(Options.Create(new KycDocumentSafetySettings { Host = Host, Port = Port }),
-            Options.Create(new KycDocumentStorageSettings()), TimeProvider.System, NullLogger<ClamAvKycDocumentScanner>.Instance);
+        var verifier = new ClamAvFileScanner(Options.Create(new FileScanningSettings { Host = Host, Port = Port }),
+            TimeProvider.System, NullLogger<ClamAvFileScanner>.Instance);
 
         while (true)
         {
             using var content = new MemoryStream(new byte[] { 1, 2, 3 });
-            var result = await verifier.ScanAsync(content, deadline.Token);
+            var result = await verifier.ScanAsync(content, 1024, deadline.Token);
 
-            if (result.Verdict == KycScanVerdict.Clean)
+            if (result.Verdict == FileScanVerdict.Clean)
             {
                 break;
             }

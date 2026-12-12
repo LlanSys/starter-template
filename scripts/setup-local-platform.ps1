@@ -195,8 +195,11 @@ dotnet user-secrets set 'CacheSettings:Redis:ConnectionString' "localhost:$($env
 dotnet user-secrets set 'EmailSettings:Provider' 'LocalMailpit' --project $apiProject
 dotnet user-secrets set 'EmailSettings:LocalMailpit:Host' 'localhost' --project $apiProject
 dotnet user-secrets set 'EmailSettings:LocalMailpit:Port' $environment.MAILPIT_SMTP_HOST_PORT --project $apiProject
-dotnet user-secrets set 'KycDocumentSafety:Host' 'localhost' --project $apiProject
-dotnet user-secrets set 'KycDocumentSafety:Port' $environment.CLAMAV_HOST_PORT --project $apiProject
+dotnet user-secrets set 'FileScanning:Host' 'localhost' --project $apiProject
+dotnet user-secrets set 'FileScanning:Port' $environment.CLAMAV_HOST_PORT --project $apiProject
+# The scanner keys moved from KycDocumentSafety to FileScanning; the API refuses to start while the old keys remain.
+dotnet user-secrets remove 'KycDocumentSafety:Host' --project $apiProject *> $null
+dotnet user-secrets remove 'KycDocumentSafety:Port' --project $apiProject *> $null
 dotnet user-secrets remove 'EmailSettings:Host' --project $apiProject *> $null
 dotnet user-secrets remove 'EmailSettings:Port' --project $apiProject *> $null
 dotnet user-secrets remove 'EmailSettings:Username' --project $apiProject *> $null

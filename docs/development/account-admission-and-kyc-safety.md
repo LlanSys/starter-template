@@ -37,14 +37,14 @@ Before scanning and before every download, a private bounded temporary spool ver
 
 ## Configuration and local operation
 
-The `KycDocumentSafety` section is present in API appsettings. ClamAV is the supported adapter; unknown providers fail startup. Native hosts use `localhost:13315`; Docker API uses `clamav:3310`. The pinned local `clamav/clamav:1.5.4` service is part of normal infrastructure setup and persists updated signatures in its own volume. Run the endpoint audit before starting the updated Compose configuration. Allocate a different scanner host port for a downstream clone.
+The scanner is the shared `IFileScanner`, configured in the `FileScanning` section; `KycDocumentSafety` holds only the queue settings (lease, poll, batch, attempts). See [file storage and malware scanning](file-storage-and-scanning.md). ClamAV is the supported adapter; unknown providers fail startup, and so do scanner keys left in `KycDocumentSafety`. Native hosts use `localhost:13315`; Docker API uses `clamav:3310`. The pinned local `clamav/clamav:1.5.4` service is part of normal infrastructure setup and persists updated signatures in its own volume. Run the endpoint audit before starting the updated Compose configuration. Allocate a different scanner host port for a downstream clone.
 
 ```powershell
 .\scripts\check-local-endpoints.ps1 -ComposeFiles @('ops/local/docker-compose.yml', 'ops/local/docker-compose.apps.yml')
 docker compose --env-file ops/local/.env -f ops/local/docker-compose.yml up -d --wait clamav
 ```
 
-The host mapping binds only to loopback. ClamAV's TCP protocol has no built-in authentication or encryption. Keep Docker access private; do not expose port 3310 publicly. For another private scanner endpoint, configure Host/Port and validated TLS where the service supports it. Provision capacity for the scanner and persistent definitions; allow several minutes for initial signature loading. Keep `AlertEncrypted` and `AlertExceedsMax` enabled and scan limits aligned with the 10 MiB upload bound. The supplied config uses UTC; its Linux line endings are enforced by `.gitattributes`.
+The host mapping binds only to loopback. ClamAV's TCP protocol has no built-in authentication or encryption. Keep Docker access private; do not expose port 3310 publicly. For another private scanner endpoint, configure `FileScanning` Host/Port and validated TLS where the service supports it. Provision capacity for the scanner and persistent definitions; allow several minutes for initial signature loading. Keep `AlertEncrypted` and `AlertExceedsMax` enabled and scan limits aligned with the 10 MiB upload bound. The supplied config uses UTC; its Linux line endings are enforced by `.gitattributes`.
 
 Definitions must be available, not future-dated beyond five minutes, and no older than 72 hours by default. Version responses before/after a scan must match; a reload during a scan causes a retry. No disabled/no-op provider can produce a production Clean result. Monitor scanner health, definition age, failed attempts and the KYC review queue. The service health check proves availability; the application additionally checks definition freshness.
 

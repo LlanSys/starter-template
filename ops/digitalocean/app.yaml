@@ -60,11 +60,11 @@ services:
       - key: DataProtection__RedisKeyRingConnectionString
         scope: RUN_TIME
         value: ${redis.REDIS_URL}
-      - key: KycDocumentSafety__Provider
+      - key: FileScanning__Provider
         value: ClamAv
-      - key: KycDocumentSafety__Host
+      - key: FileScanning__Host
         value: clamav
-      - key: KycDocumentSafety__Port
+      - key: FileScanning__Port
         value: "3310"
     health_check:
       http_path: /health/ready
