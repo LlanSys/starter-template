@@ -41,15 +41,15 @@ param otlpHeaders string = ''
 // Only the platform stamp processes KYC evidence: scanner and evidence storage. Isolated stamps keep the API defaults.
 var kycScannerSettings = empty(kycScannerHost) || empty(storageAccountName) ? [] : [
   {
-    name: 'KycDocumentSafety__Provider'
+    name: 'FileScanning__Provider'
     value: 'ClamAv'
   }
   {
-    name: 'KycDocumentSafety__Host'
+    name: 'FileScanning__Host'
     value: kycScannerHost
   }
   {
-    name: 'KycDocumentSafety__Port'
+    name: 'FileScanning__Port'
     value: string(kycScannerPort)
   }
   {

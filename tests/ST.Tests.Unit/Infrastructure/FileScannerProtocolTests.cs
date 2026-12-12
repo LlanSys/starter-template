@@ -5,21 +5,23 @@ using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ST.Application.Features.ControlPlane.Kyc.Contracts;
+using ST.Application.Contracts.Interfaces.Common;
 using ST.Infrastructure.Configuration;
-using ST.Infrastructure.Features.ControlPlane.Kyc;
+using ST.Infrastructure.Contracts.Implementations.Common.Scanning;
 
 namespace ST.Tests.Unit.Infrastructure;
 
-public sealed class KycScannerProtocolTests
+public sealed class FileScannerProtocolTests
 {
+    private const long MaxBytes = 10_485_760;
+
     [Theory]
-    [InlineData("stream: OK", KycScanVerdict.Clean)]
-    [InlineData("stream: Win.Test.EICAR_HDB-1 FOUND", KycScanVerdict.Unsafe)]
-    [InlineData("stream: Heuristics.Encrypted.PDF FOUND", KycScanVerdict.Blocked)]
-    [InlineData("stream: Heuristics.Limits.Exceeded FOUND", KycScanVerdict.Blocked)]
-    [InlineData("stream: UNKNOWN ERROR", KycScanVerdict.Unavailable)]
-    public async Task ProtocolOnlyClearsAnExplicitCleanResult(string response, KycScanVerdict expected)
+    [InlineData("stream: OK", FileScanVerdict.Clean)]
+    [InlineData("stream: Win.Test.EICAR_HDB-1 FOUND", FileScanVerdict.Unsafe)]
+    [InlineData("stream: Heuristics.Encrypted.PDF FOUND", FileScanVerdict.Blocked)]
+    [InlineData("stream: Heuristics.Limits.Exceeded FOUND", FileScanVerdict.Blocked)]
+    [InlineData("stream: UNKNOWN ERROR", FileScanVerdict.Unavailable)]
+    public async Task ProtocolOnlyClearsAnExplicitCleanResult(string response, FileScanVerdict expected)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -28,7 +30,7 @@ public sealed class KycScannerProtocolTests
         var server = ServeAsync(listener, version, response, version, bytes);
         var scanner = Scanner(((IPEndPoint)listener.LocalEndpoint).Port);
         using var content = new MemoryStream(bytes);
-        Assert.Equal(expected, (await scanner.ScanAsync(content, default)).Verdict);
+        Assert.Equal(expected, (await scanner.ScanAsync(content, MaxBytes, default)).Verdict);
         await server;
     }
 
@@ -49,7 +51,7 @@ public sealed class KycScannerProtocolTests
         });
 
         using var content = new MemoryStream([1, 2, 3]);
-        Assert.Equal(KycScanVerdict.Unavailable, (await Scanner(((IPEndPoint)listener.LocalEndpoint).Port).ScanAsync(content, default)).Verdict);
+        Assert.Equal(FileScanVerdict.Unavailable, (await Scanner(((IPEndPoint)listener.LocalEndpoint).Port).ScanAsync(content, MaxBytes, default)).Verdict);
         await server;
     }
 
@@ -62,25 +64,74 @@ public sealed class KycScannerProtocolTests
         byte[] bytes = [1, 2, 3];
         var server = ServeAsync(listener, $"ClamAV 1.5.4/123/{date}", "stream: OK", $"ClamAV 1.5.4/124/{date}", bytes);
         using var content = new MemoryStream(bytes);
-        var result = await Scanner(((IPEndPoint)listener.LocalEndpoint).Port).ScanAsync(content, default);
-        Assert.Equal(KycScanVerdict.Unavailable, result.Verdict);
+        var result = await Scanner(((IPEndPoint)listener.LocalEndpoint).Port).ScanAsync(content, MaxBytes, default);
+        Assert.Equal(FileScanVerdict.Unavailable, result.Verdict);
         Assert.Equal("definitions-changed", result.ReasonCode);
         await server;
     }
 
     [Fact]
-    public async Task IntegritySpoolRejectsChangedOrOversizedStorageContent()
+    public async Task StreamsOverTheCallersBoundAreNeverCleared()
     {
-        using var changed = new MemoryStream([1, 2, 3]);
-        Assert.Null(await KycPrivateSpool.VerifyAsync(changed, 3, new string('A', 64), 10, default));
-        using var oversized = new MemoryStream([1, 2, 3, 4]);
-        Assert.Null(await KycPrivateSpool.VerifyAsync(oversized, 3, new string('A', 64), 10, default));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var version = $"ClamAV 1.5.4/12345/{TimeProvider.System.GetUtcNow().ToString("ddd MMM d HH:mm:ss yyyy", CultureInfo.InvariantCulture)}";
+        var server = Task.Run(async () =>
+        {
+            using (var first = await listener.AcceptTcpClientAsync())
+            {
+                await using var stream = first.GetStream();
+                await ReadCommandAsync(stream);
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(version + "\0"));
+            }
+
+            using var second = await listener.AcceptTcpClientAsync();
+            await using var instream = second.GetStream();
+            var drain = new byte[4096];
+
+            try
+            {
+                while (await instream.ReadAsync(drain) > 0)
+                {
+                }
+            }
+            catch (IOException)
+            {
+                // The scanner aborts the upload once it passes the bound.
+            }
+        });
+
+        using var content = new MemoryStream(new byte[100]);
+        var result = await Scanner(((IPEndPoint)listener.LocalEndpoint).Port).ScanAsync(content, 10, default);
+        Assert.Equal(FileScanVerdict.Unavailable, result.Verdict);
+        Assert.Equal("scanner-unavailable", result.ReasonCode);
+        await server;
     }
 
-    private static ClamAvKycDocumentScanner Scanner(int port)
+    [Fact]
+    public async Task UnreachableScannerIsUnavailable()
     {
-        return new(Options.Create(new KycDocumentSafetySettings { Host = "127.0.0.1", Port = port }),
-            Options.Create(new KycDocumentStorageSettings()), TimeProvider.System, NullLogger<ClamAvKycDocumentScanner>.Instance);
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        using var content = new MemoryStream([1, 2, 3]);
+        var result = await Scanner(port).ScanAsync(content, MaxBytes, default);
+        Assert.Equal(FileScanVerdict.Unavailable, result.Verdict);
+        Assert.Equal("scanner-unavailable", result.ReasonCode);
+    }
+
+    [Fact]
+    public async Task ANonPositiveBoundIsRejected()
+    {
+        using var content = new MemoryStream([1]);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Scanner(1).ScanAsync(content, 0, default));
+    }
+
+    private static ClamAvFileScanner Scanner(int port)
+    {
+        return new(Options.Create(new FileScanningSettings { Host = "127.0.0.1", Port = port }),
+            TimeProvider.System, NullLogger<ClamAvFileScanner>.Instance);
     }
 
     private static async Task ServeAsync(TcpListener listener, string version, string response, string after, byte[] expected)
