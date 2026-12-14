@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.SharedKernel.Features.ControlPlane.Tenants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
@@ -25,7 +26,7 @@ public class TenantResolutionMiddleware(RequestDelegate next, IOptions<OrgSettin
 
         var settings = options.Value;
         var headers = context.Request.Headers;
-        var host = context.Request.Host.Host.TrimEnd('.').ToLowerInvariant();
+        var host = TenantKeys.NormalizeHostName(context.Request.Host.Host);
         Guid? selectedTenant = null;
 
         if (headers.TryGetValue(settings.HeaderName, out var values))
@@ -78,7 +79,7 @@ public class TenantResolutionMiddleware(RequestDelegate next, IOptions<OrgSettin
         if (!settings.CentralApiHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
         {
             var tenants = await controlPlane.Tenants.ListAsync(query => query
-                .Where(item => item.HostName.ToLower() == host
+                .Where(item => item.HostName == host
                     && (!settings.DeploymentStampId.HasValue || item.DeploymentStampId == settings.DeploymentStampId))
                 .Select(item => new { item.Id, item.Status }).Take(2), context.RequestAborted).ConfigureAwait(false);
 

@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.Domain.Features.ControlPlane.Tenants.Enums;
 using ST.Application.Contracts.Interfaces.Common;
 using System;
@@ -56,8 +57,8 @@ public class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCommand, A
             return AppResponses.Failure<TenantResponse>("Suspend the workspace before changing its database route.");
         }
 
-        var hostName = request.Request.HostName.Trim().TrimEnd('.').ToLowerInvariant();
-        var duplicateHostName = await _unitOfWork.Tenants.AnyAsync(t => t.HostName.ToLower() == hostName && t.Id != request.Id, cancellationToken).ConfigureAwait(false);
+        var hostName = TenantKeys.NormalizeHostName(request.Request.HostName);
+        var duplicateHostName = await _unitOfWork.Tenants.AnyAsync(t => t.HostName == hostName && t.Id != request.Id, cancellationToken).ConfigureAwait(false);
 
         if (duplicateHostName)
         {

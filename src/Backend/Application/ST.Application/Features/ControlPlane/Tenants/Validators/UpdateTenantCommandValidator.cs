@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using FluentValidation;
 using ST.Application.Features.ControlPlane.Tenants.Commands;
 
@@ -16,7 +17,9 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
 
         RuleFor(v => v.Request.HostName)
             .NotEmpty().WithMessage("Host Name is required.")
-            .MaximumLength(256).WithMessage("Host Name must not exceed 256 characters.");
+            .MaximumLength(256).WithMessage("Host Name must not exceed 256 characters.")
+            .Must(TenantKeys.IsValidHostName).WithMessage("Host Name must be a DNS name of letters, numbers, hyphens and dots (use the ASCII form of an international name).")
+            .When(v => !string.IsNullOrWhiteSpace(v.Request.HostName));
 
         RuleFor(v => v.Request.ContactEmail)
             .MaximumLength(256).WithMessage("Contact Email must not exceed 256 characters.")

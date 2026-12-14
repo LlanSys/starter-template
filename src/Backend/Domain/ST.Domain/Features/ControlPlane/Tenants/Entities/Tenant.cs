@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
 using System;
 using System.ComponentModel.DataAnnotations;
@@ -10,17 +11,19 @@ namespace ST.Domain.Features.ControlPlane.Tenants.Entities;
 public class Tenant : IAuditable, IHasDomainEvents
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
+    /// <summary>The workspace's URL-safe slug, stored trimmed and lowercase (<see cref="TenantKeys.NormalizeIdentifier"/>).</summary>
     public required string Identifier
     {
-        get; set;
-    } // URL-safe slug
+        get; set => field = TenantKeys.NormalizeIdentifier(value);
+    }
     public required string DisplayName
     {
         get; set;
     }
+    /// <summary>The workspace's host name, stored trimmed and lowercase without a trailing dot (<see cref="TenantKeys.NormalizeHostName"/>).</summary>
     public required string HostName
     {
-        get; set;
+        get; set => field = TenantKeys.NormalizeHostName(value);
     }
     public string? ContactEmail
     {

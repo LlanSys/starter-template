@@ -117,6 +117,8 @@ public abstract class FreshStarterMigrationTests<TFixture>(TFixture fixture) : I
                         """);
 
                     await context.Database.ExecuteSqlRawAsync("UPDATE \"Tenants\" SET \"DisplayName\" = 'Existing customer record' WHERE \"Identifier\" = 'default'");
+                    // Keys written before they had one stored form: NormalizeTenantKeys trims and lowercases them.
+                    await context.Database.ExecuteSqlRawAsync("UPDATE \"Tenants\" SET \"Identifier\" = ' Default', \"HostName\" = 'LocalHost.' WHERE \"Identifier\" = 'default'");
                 }
 
                 if (context is IamDBContext iam)
@@ -175,6 +177,10 @@ public abstract class FreshStarterMigrationTests<TFixture>(TFixture fixture) : I
             {
                 var retained = await control.Tenants.SingleAsync(tenant => tenant.Identifier == "default");
                 Assert.Equal("Existing customer record", retained.DisplayName);
+                Assert.Equal("localhost", retained.HostName);
+                var storedKeys = await control.Database.SqlQueryRaw<string>(
+                    "SELECT CONCAT(\"Identifier\", '|', \"HostName\") AS \"Value\" FROM \"Tenants\" WHERE \"Id\" = {0}", retained.Id).ToListAsync();
+                Assert.Equal("default|localhost", Assert.Single(storedKeys));
                 Assert.Null(retained.KycApprovedAt);
                 var oldDocument = await control.KycDocuments.SingleAsync(document => document.Id == legacyKycId);
                 Assert.Equal("legacy", oldDocument.DocumentTypeKey);
