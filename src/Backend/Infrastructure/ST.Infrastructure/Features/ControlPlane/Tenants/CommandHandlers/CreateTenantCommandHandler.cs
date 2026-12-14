@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.Application.Contracts.Interfaces.Common;
 using System;
 using System.Threading;
@@ -50,8 +51,9 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
         ArgumentNullException.ThrowIfNull(request.Request, nameof(request.Request));
 
         var req = request.Request;
-        var hostName = req.HostName.Trim().TrimEnd('.').ToLowerInvariant();
-        var existingTenant = await _unitOfWork.Tenants.AnyAsync(t => t.Identifier == req.Identifier || t.HostName.ToLower() == hostName, cancellationToken).ConfigureAwait(false);
+        var identifier = TenantKeys.NormalizeIdentifier(req.Identifier);
+        var hostName = TenantKeys.NormalizeHostName(req.HostName);
+        var existingTenant = await _unitOfWork.Tenants.AnyAsync(t => t.Identifier == identifier || t.HostName == hostName, cancellationToken).ConfigureAwait(false);
 
         if (existingTenant)
         {
@@ -90,7 +92,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, A
         var now = _timeProvider.GetUtcNow();
         var tenant = new Tenant
         {
-            Identifier = req.Identifier,
+            Identifier = identifier,
             DisplayName = req.DisplayName,
             HostName = hostName,
             ContactEmail = req.ContactEmail,

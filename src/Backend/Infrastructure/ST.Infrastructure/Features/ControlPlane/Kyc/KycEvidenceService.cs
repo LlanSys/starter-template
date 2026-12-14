@@ -44,8 +44,7 @@ internal sealed partial class KycEvidenceService(
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var normalized = search.Trim().ToUpperInvariant();
-            query = query.Where(tenant => tenant.DisplayName.ToUpper().Contains(normalized));
+            query = unit.Tenants.WhereDisplayNameContains(query, search);
         }
         var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
         var items = await query.OrderBy(tenant => tenant.KycApprovedAt.HasValue).ThenBy(tenant => tenant.DisplayName).ThenBy(tenant => tenant.Id)
