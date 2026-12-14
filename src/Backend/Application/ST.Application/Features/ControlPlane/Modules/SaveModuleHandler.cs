@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using MediatR;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Modules.Entities;
@@ -17,15 +18,15 @@ internal sealed class SaveModuleHandler(IControlPlaneUnitOfWork unitOfWork, Time
         var module = command.Id.HasValue ? await unitOfWork.Modules.FindByIdAsync(command.Id.Value, cancellationToken).ConfigureAwait(false) : null;
         if (command.Id.HasValue && module is null) return AppResponses.Failure<ModuleResponse>("Module not found.");
         if (module?.IsRetired == true) return AppResponses.Failure<ModuleResponse>("Retired modules cannot be edited or re-enabled.");
-        if (module is not null && !string.Equals(module.Key, key, StringComparison.Ordinal)) return AppResponses.Failure<ModuleResponse>("A module key cannot change after registration.");
+        if (module is not null && !string.Equals(module.Key, key, StringComparison.OrdinalIgnoreCase)) return AppResponses.Failure<ModuleResponse>("A module key cannot change after registration.");
         if (module is null)
         {
-            module = new ModuleDefinition { Key = key.ToLowerInvariant(), Name = command.Request.Name.Trim(), CreatedBy = command.ActorId };
+            module = new ModuleDefinition { Key = ModuleKeys.Normalize(key), Name = command.Request.Name.Trim(), CreatedBy = command.ActorId };
             await unitOfWork.Modules.CreateAsync(module, cancellationToken).ConfigureAwait(false);
         }
         if (command.Request.DependencyKeys is { } requestedDependencies)
         {
-            var dependencies = requestedDependencies.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim().ToLowerInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var dependencies = requestedDependencies.Where(x => !string.IsNullOrWhiteSpace(x)).Select(ModuleKeys.Normalize).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var definitions = await unitOfWork.Modules.ListAsync(ct: cancellationToken).ConfigureAwait(false);
             if (dependencies.Any(dependency => !definitions.Any(x => string.Equals(x.Key, dependency, StringComparison.OrdinalIgnoreCase)))) return AppResponses.Failure<ModuleResponse>("Select registered module dependencies.");
             var graph = definitions.ToDictionary(x => x.Key, x => x.DependencyKeys, StringComparer.OrdinalIgnoreCase);

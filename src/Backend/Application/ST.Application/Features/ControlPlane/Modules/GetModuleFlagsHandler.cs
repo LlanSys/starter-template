@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using MediatR;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.SharedKernel.Dtos.Common;
@@ -7,7 +8,7 @@ internal sealed class GetModuleFlagsHandler(IControlPlaneUnitOfWork unit) : IReq
 {
     public async Task<AppResponse<IReadOnlyList<ModuleFlagResponse>>> Handle(GetModuleFlagsQuery request, CancellationToken cancellationToken)
     {
-        var key = request.ModuleKey.Trim().ToLowerInvariant();
+        var key = ModuleKeys.Normalize(request.ModuleKey);
         var rows = await unit.FeatureFlags.ListAsync(q => q.Where(x => x.ModuleKey == key), cancellationToken).ConfigureAwait(false);
         return AppResponses.Success<IReadOnlyList<ModuleFlagResponse>>(rows.Select(x => new ModuleFlagResponse(x.ScopeTenantId, x.ModuleKey, x.Key, x.Name, x.IsEnabled)).ToArray());
     }

@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
 using ST.Domain.Shared.Entities;
 
@@ -7,7 +8,7 @@ public sealed class Permission : BaseEntity, ISoftDeletable
 {
 
     public string ModuleKey { get; private set; } = "iam";
-    public void SetModule(string moduleKey) { ArgumentException.ThrowIfNullOrWhiteSpace(moduleKey); ModuleKey = moduleKey.Trim().ToLowerInvariant(); }
+    public void SetModule(string moduleKey) { ArgumentException.ThrowIfNullOrWhiteSpace(moduleKey); ModuleKey = ModuleKeys.Normalize(moduleKey); }
     public string Key { get; private set; } = string.Empty;
     public string Context { get; private set; } = string.Empty;
     public string Resource { get; private set; } = string.Empty;

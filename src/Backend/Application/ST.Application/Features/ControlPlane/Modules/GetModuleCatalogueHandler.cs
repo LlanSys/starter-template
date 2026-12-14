@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using MediatR;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.SharedKernel.Dtos.Common;
@@ -7,7 +8,7 @@ internal sealed class GetModuleCatalogueHandler(IControlPlaneUnitOfWork unit) : 
 {
     public async Task<AppResponse<IReadOnlyList<CatalogueEntryResponse>>> Handle(GetModuleCatalogueQuery request, CancellationToken cancellationToken)
     {
-        var key = request.ModuleKey.Trim().ToLowerInvariant();
+        var key = ModuleKeys.Normalize(request.ModuleKey);
         var rows = await unit.Catalogue.ListAsync(q => q.Where(x => x.ModuleKey == key).OrderBy(x => x.DisplayOrder).ThenBy(x => x.Title), cancellationToken).ConfigureAwait(false);
         return AppResponses.Success<IReadOnlyList<CatalogueEntryResponse>>(rows.Select(x => x.ToResponse()).ToArray());
     }

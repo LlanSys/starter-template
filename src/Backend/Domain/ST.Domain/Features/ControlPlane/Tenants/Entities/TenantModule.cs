@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -10,7 +11,8 @@ public class TenantModule : IAuditable
     public Guid TenantId { get; set; }
     public Tenant? Tenant { get; set; }
 
-    public required string ModuleKey { get; set; }
+    private string _moduleKey = string.Empty;
+    public required string ModuleKey { get => _moduleKey; set => _moduleKey = ModuleKeys.Normalize(value); }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? ExpiresAt { get; set; }
 

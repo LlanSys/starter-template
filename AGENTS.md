@@ -65,7 +65,11 @@ This file is the canonical source of truth and working contract for AI coding to
 - When a capability supports multiple runtime providers per operation, use a router/factory over isolated provider adapters. Do not make one provider adapter understand another provider's DTOs, credentials, or callbacks.
 - Application-layer command/query handlers must use bounded-context Unit of Work interfaces (`ISharedUnitOfWork`, `IIamUnitOfWork`, etc.) for persistence orchestration, not raw `IRepository<T>`. Always call `CompleteAsync` with a `CancellationToken` after write operations.
 - Pass `CancellationToken` to all async I/O calls (`ReadAsStringAsync`, `CompleteAsync`, `SaveChangesAsync`, etc.) where the parameter is available.
-- Use `StringComparison.OrdinalIgnoreCase` for case-insensitive comparisons. Reserve `ToUpperInvariant()`/`ToLowerInvariant()` for value normalization (stored keys, wire formats, display strings) â€” never for equality checks. C# `switch` on normalized strings is acceptable when `StringComparison` is not supported by the expression.
+- Strings: never compare by changing case. No `ToLower()`/`ToUpper()`, and no `ToLowerInvariant()`/`ToUpperInvariant()` just to compare. Pass `StringComparison.Ordinal`/`OrdinalIgnoreCase` to every `Equals`, `Contains`, `StartsWith`, `EndsWith`, `IndexOf` and `Replace`. Give dictionaries, sets and LINQ `Distinct`/`GroupBy`/`Contains` an explicit `StringComparer`. Sort for determinism with `StringComparer.Ordinal`. Use culture-aware comparison only for text a person reads. A C# `switch` on an already-normalized value is fine.
+- Machine keys have one stored form, trimmed lowercase invariant: module, permission, feature-flag, catalogue and role-template keys, tenant identifiers, slugs, host names and route segments. Validators keep them ASCII (`[A-Za-z0-9._-]`), so lowercasing loses nothing; that is why lowercase, not the CA1308 uppercase advice, applies. Normalize in one helper or in the entity setter (`ModuleKeys.Normalize` for module keys), never at call sites.
+- ASP.NET Identity's uppercase `Normalized*` columns are owned by Identity: go through `UserManager`/`RoleManager`/`ILookupNormalizer` and never hand-roll that normalization.
+- Database queries never call `ToLower()`/`ToUpper()` in a predicate (it defeats indexes). SQL Server's default collation ignores case and PostgreSQL's does not, so store the normalized form and compare normalized values, so every provider gives the same answer. Changing a stored form needs a migration for both providers that also merges rows that now collide.
+- Format and parse persisted, logged and wire values with `CultureInfo.InvariantCulture`. Only text shown to a person uses the current culture. Show names, not keys.
 - Always use `Guid.CreateVersion7()` instead of `Guid.NewGuid()` to ensure time-ordered identifiers.
 
 ## Persistence Rules
@@ -142,6 +146,7 @@ This file is the canonical source of truth and working contract for AI coding to
 
 ## Frontend Conventions
 
+- Permission pickers load the whole active catalogue with `PermissionCatalogueLoader`, which follows the search cursor; never read only its first page.
 - Menu administration selects registered pages and searchable role/permission collections. Keep generated keys and descriptions out of the form. Select Module from available, implemented modules before selecting a registered Page; a catalog-owned page fixes its module. Preserve existing hidden values on edits. Menu visibility narrows navigation; it never grants route/API access.
 
 - Menu icons use the shared MenuIconPicker for searchable installed MudBlazor Material styles, with result and selection previews. Access Catalog lists the full allowlist plus persisted custom labels; library-only definitions are not database records. Persist icon keys, never user-supplied SVG. Regenerate the shared backend allowlist with scripts/update-material-icon-keys.ps1 when upgrading MudBlazor.
@@ -225,6 +230,7 @@ Keep these files short and aligned with this file. Do not let them become indepe
 - DevelopmentSeed:GrantPlatformAccess is opt-in for only the configured bootstrap identity and defaults false. Keep the local opt-in in user-secrets.
 - IAM roles and catalogue uniqueness are tenant-scoped. Provider migrations must preserve ownership and reject ambiguous shared-role backfills.
 - Module definitions may be admin-created, but activation depends on a deployed implementation registration. Tenant assignment uses the active, implemented catalogue.
+- Module keys have one stored form, trimmed lowercase (`ModuleKeys.Normalize` in `ST.Domain.Shared`); every entity that stores one normalizes it in its setter. Compare module keys with `OrdinalIgnoreCase` in memory, and against normalized values in database queries, because PostgreSQL compares text case-sensitively.
 - Demo is a reserved vendor-owned tenant. Its scoped proxy sessions carry no platform authority, preserve the vendor audit actor, and recheck vendor access. Keep demo tokens per browser tab, use normal MFA for vendor entry, and block uncertified outbound integrations.
 - Support and Demo entry must switch the protected workspace selection together with scoped tokens. Save the platform selection/session and restore both on exit or recovery; never infer platform identity from whichever tenant token is currently available.
 - Managed support uses customer-approved grants, explicit scope/duration, live vendor-authority checks and audited proxy sessions. Never substitute an audit-only impersonation record for a support session. Preserve the vendor actor, deny out-of-scope actions, enforce revocation/expiry on API requests and refresh, and retain a path back to the saved platform session.

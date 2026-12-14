@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using Microsoft.EntityFrameworkCore;
 using ST.Application.Features.ControlPlane.Modules;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
@@ -46,7 +47,8 @@ internal sealed class TaskAssigneeEligibility(IamDBContext iam, ICurrentTenantPr
             var access = await modules.GetAsync(cancellationToken).ConfigureAwait(false);
 
             if (definition.RequiredPermissions.Any(key => !access.PermissionRegistered(key) || !access.PermissionAvailable(key))) return [];
-            var enabled = access.Modules.ToArray();
+            // Role module keys are stored normalized; compare against normalized keys so the SQL IN list matches on every provider.
+            var enabled = access.Modules.Select(ModuleKeys.Normalize).ToArray();
 
             foreach (var permission in definition.RequiredPermissions)
             {

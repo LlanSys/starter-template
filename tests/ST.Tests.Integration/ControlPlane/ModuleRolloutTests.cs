@@ -37,8 +37,8 @@ namespace ST.Tests.Integration.ControlPlane;
 public sealed class ModuleRolloutTests(StarterTemplateWebApplicationFactory factory)
 {
     // Module definition keys as seeded; catalogue entries use the lower-case form.
-    private const string Payments = "Payments";
-    private const string Showcase = "Showcase";
+    private const string Payments = "payments";
+    private const string Showcase = "showcase";
     private const string ViewPayments = "payments.view";
     private const string AdministratorRole = "Tenant Administrator";
     private const string CopiedRole = "Copied Administrator";

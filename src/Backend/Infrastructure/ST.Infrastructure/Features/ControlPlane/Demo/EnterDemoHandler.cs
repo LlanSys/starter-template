@@ -117,7 +117,7 @@ internal sealed class EnterDemoHandler(IControlPlaneUnitOfWork controlPlane, IHt
 
         foreach (var flag in flags.Where(x => x.ScopeTenantId == Guid.Empty && ready.Any(m => string.Equals(m.Key, x.ModuleKey, StringComparison.OrdinalIgnoreCase))))
         {
-            var change = flags.FirstOrDefault(x => x.ScopeTenantId == demo.Id && x.ModuleKey == flag.ModuleKey && x.Key == flag.Key);
+            var change = flags.FirstOrDefault(x => x.ScopeTenantId == demo.Id && string.Equals(x.ModuleKey, flag.ModuleKey, StringComparison.OrdinalIgnoreCase) && x.Key == flag.Key);
 
             if (change is null)
             {

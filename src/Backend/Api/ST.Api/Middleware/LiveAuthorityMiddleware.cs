@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -45,7 +46,8 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
                         select role;
 
             var access = await modules.GetAsync(cancellationToken).ConfigureAwait(false);
-            var enabledModules = access.Modules.ToArray();
+            // Role module keys are stored normalized; compare against normalized keys so the SQL IN list matches on every provider.
+            var enabledModules = access.Modules.Select(ModuleKeys.Normalize).ToArray();
             var availableRoles = roles.Where(role => role.ModuleKey == null || enabledModules.Contains(role.ModuleKey));
             var roleNames = await availableRoles.Select(role => role.Name!)
                 .ToArrayAsync(cancellationToken).ConfigureAwait(false);
