@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using MediatR;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Modules.Entities;
@@ -8,7 +9,7 @@ internal sealed class SaveCatalogueEntryHandler(IControlPlaneUnitOfWork unit, Ti
 {
     public async Task<AppResponse<CatalogueEntryResponse>> Handle(SaveCatalogueEntryCommand command, CancellationToken cancellationToken)
     {
-        var moduleKey = command.ModuleKey.Trim().ToLowerInvariant();
+        var moduleKey = ModuleKeys.Normalize(command.ModuleKey);
         var modules = await unit.Modules.ListAsync(ct: cancellationToken).ConfigureAwait(false);
         var module = modules.FirstOrDefault(x => string.Equals(x.Key, moduleKey, StringComparison.OrdinalIgnoreCase));
         if (module is null || module.IsRetired) return AppResponses.Failure<CatalogueEntryResponse>("Select a registered module that is not retired.");
@@ -17,13 +18,13 @@ internal sealed class SaveCatalogueEntryHandler(IControlPlaneUnitOfWork unit, Ti
         var key = request.Key.Trim().ToLowerInvariant();
         if (key.StartsWith("control_plane.", StringComparison.OrdinalIgnoreCase) || request.Path.StartsWith("/control-panel", StringComparison.OrdinalIgnoreCase)) return AppResponses.Failure<CatalogueEntryResponse>("Platform authority cannot be declared in tenant module catalogues.");
         var all = await unit.Catalogue.ListAsync(ct: cancellationToken).ConfigureAwait(false);
-        var existing = command.Id is { } id ? all.FirstOrDefault(x => x.Id == id && x.ModuleKey == moduleKey) : null;
+        var existing = command.Id is { } id ? all.FirstOrDefault(x => x.Id == id && string.Equals(x.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase)) : null;
         if (command.Id.HasValue && existing is null) return AppResponses.Failure<CatalogueEntryResponse>("Catalogue entry not found.");
         if (existing is not null && (existing.Key != key || existing.Kind != kind)) return AppResponses.Failure<CatalogueEntryResponse>("The catalogue key and type cannot change.");
         if (existing is not null && request.ExpectedVersion != existing.Version) return AppResponses.Failure<CatalogueEntryResponse>("This entry changed. Reload it before saving.");
         if (all.Any(x => x.Id != command.Id && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase))) return AppResponses.Failure<CatalogueEntryResponse>("This catalogue key is already registered.");
         var permissions = (request.PermissionKeys ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim().ToLowerInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (permissions.Any(permission => !all.Any(x => x.Kind == ModuleCatalogueKind.Permission && x.Key == permission && x.IsActive && (x.ModuleKey == moduleKey || module.DependencyKeys.Contains(x.ModuleKey, StringComparer.OrdinalIgnoreCase))))) return AppResponses.Failure<CatalogueEntryResponse>("Select active permissions owned by this module or one of its dependencies.");
+        if (permissions.Any(permission => !all.Any(x => x.Kind == ModuleCatalogueKind.Permission && x.Key == permission && x.IsActive && (string.Equals(x.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase) || module.DependencyKeys.Contains(x.ModuleKey, StringComparer.OrdinalIgnoreCase))))) return AppResponses.Failure<CatalogueEntryResponse>("Select active permissions owned by this module or one of its dependencies.");
         if (kind == ModuleCatalogueKind.Page)
         {
             if (!string.IsNullOrWhiteSpace(request.Path) && (!request.Path.StartsWith('/') || request.Path.StartsWith("//", StringComparison.Ordinal) || request.Path.Contains('?', StringComparison.Ordinal))) return AppResponses.Failure<CatalogueEntryResponse>("Use an application page path without a query string.");
@@ -32,7 +33,7 @@ internal sealed class SaveCatalogueEntryHandler(IControlPlaneUnitOfWork unit, Ti
             if (request.ParentKey is { Length: > 0 } parentKey)
             {
                 var parent = all.FirstOrDefault(x => x.Key == parentKey && x.Kind == ModuleCatalogueKind.Page);
-                if (parent is null || (parent.ModuleKey != moduleKey && !module.DependencyKeys.Contains(parent.ModuleKey, StringComparer.OrdinalIgnoreCase))) return AppResponses.Failure<CatalogueEntryResponse>("Parent must belong to this module or a dependency.");
+                if (parent is null || (!string.Equals(parent.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase) && !module.DependencyKeys.Contains(parent.ModuleKey, StringComparer.OrdinalIgnoreCase))) return AppResponses.Failure<CatalogueEntryResponse>("Parent must belong to this module or a dependency.");
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { key };
                 for (var cursor = parent; cursor is not null; cursor = all.FirstOrDefault(x => x.Key == cursor.ParentKey))
                     if (!seen.Add(cursor.Key) || seen.Count > 64) return AppResponses.Failure<CatalogueEntryResponse>("The navigation hierarchy cannot contain a cycle or exceed 64 levels.");

@@ -294,7 +294,7 @@ public sealed class WorkspaceOnboardingSupportTests(StarterTemplateWebApplicatio
                 var reservedTenant = new Tenant { Id = reserved, Identifier = DemoWorkspace.Identifier, DisplayName = "Vendor demo", HostName = "vendor-demo.invalid", DeploymentStampId = Platform, IsDemo = true, CreatedBy = "test-vendor", MaxUsers = 100 }; reservedTenant.Approve("test-vendor", DateTimeOffset.UnixEpoch, "review-1"); reservedTenant.MarkAsActive();
                 foreach (var key in new[] { "Core", "IAM" }) reservedTenant.Modules.Add(new TenantModule { TenantId = reserved, ModuleKey = key, CreatedBy = "test-vendor" }); db.Add(reservedTenant); await db.SaveChangesAsync();
             }
-            else { db.RemoveRange(await db.TenantModules.Where(x => x.TenantId == reserved && x.ModuleKey == "Payments").ToListAsync()); await db.SaveChangesAsync(); }
+            else { db.RemoveRange(await db.TenantModules.Where(x => x.TenantId == reserved && x.ModuleKey == "payments").ToListAsync()); await db.SaveChangesAsync(); }
         }
         var identity = await IdentityAsync(Platform, true); using var vendor = Bearer(identity.Token);
         var entry = await Post<LoginResponse>(vendor, "/api/v1/control-plane/demo/enter", null); using var demo = Bearer(entry.Token);
@@ -323,9 +323,9 @@ public sealed class WorkspaceOnboardingSupportTests(StarterTemplateWebApplicatio
         await Post<TenantResponse>(vendor, $"/api/v1/control-plane/tenants/{created.Id}/approve", new ApproveTenantRequest("review-created"));
         var active = await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}"); Assert.Equal("Active", active!.Data!.Status);
         foreach (var module in new[] { "Core", "IAM", "Payments" }) await Post<TenantResponse>(vendor, $"/api/v1/control-plane/tenants/{created.Id}/modules", new { ModuleKey = module });
-        var assigned = await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}"); Assert.Contains("Payments", assigned!.Data!.EnabledModules);
+        var assigned = await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}"); Assert.Contains("payments", assigned!.Data!.EnabledModules);
         using (var remove = await vendor.DeleteAsync($"/api/v1/control-plane/tenants/{created.Id}/modules/Payments")) Assert.True(remove.IsSuccessStatusCode);
-        var removed = await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}"); Assert.DoesNotContain("Payments", removed!.Data!.EnabledModules);
+        var removed = await vendor.GetFromJsonAsync<AppResponse<TenantResponse>>($"/api/v1/control-plane/tenants/{created.Id}"); Assert.DoesNotContain("payments", removed!.Data!.EnabledModules);
     }
     private async Task<(string Token, string UserId)> IdentityAsync(Guid tenant, bool staff)
     {

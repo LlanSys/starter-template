@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using MediatR;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Modules.Entities;
@@ -7,7 +8,7 @@ internal sealed class SaveModuleFlagHandler(IControlPlaneUnitOfWork unit, TimePr
 {
     public async Task<AppResponse<bool>> Handle(SaveModuleFlagCommand command, CancellationToken cancellationToken)
     {
-        var key = command.ModuleKey.Trim().ToLowerInvariant(); var request = command.Request; var flagKey = request.Key.Trim().ToLowerInvariant();
+        var key = ModuleKeys.Normalize(command.ModuleKey); var request = command.Request; var flagKey = request.Key.Trim().ToLowerInvariant();
         var modules = await unit.Modules.ListAsync(ct: cancellationToken).ConfigureAwait(false);
         var module = modules.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
         if (module is null || module.IsRetired) return AppResponses.Failure<bool>("Module not found or retired.");

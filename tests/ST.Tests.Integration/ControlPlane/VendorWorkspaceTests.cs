@@ -37,7 +37,7 @@ public sealed class VendorWorkspaceTests(StarterTemplateWebApplicationFactory fa
         using var vendor = Client(actorId, true);
         var catalogue = await vendor.GetFromJsonAsync<AppResponse<IReadOnlyList<ModuleResponse>>>("/api/v1/control-plane/modules");
         Assert.True(catalogue!.IsSuccess);
-        Assert.Contains(catalogue.Data!, module => module.Key == "IAM" && module.IsImplemented);
+        Assert.Contains(catalogue.Data!, module => module.Key == "iam" && module.IsImplemented);
         var moduleKey = $"future-{Guid.CreateVersion7():N}";
         using var draftResponse = await vendor.PostAsJsonAsync("/api/v1/control-plane/modules", new SaveModuleRequest(moduleKey, "Future capability", "Not implemented"));
         var draft = await draftResponse.Content.ReadFromJsonAsync<AppResponse<ModuleResponse>>();
@@ -64,7 +64,7 @@ public sealed class VendorWorkspaceTests(StarterTemplateWebApplicationFactory fa
         var navigation = await demo.GetAsync("/api/v1/iam/admin/menus/navigation/Sidebar");
         Assert.Equal(HttpStatusCode.OK, navigation.StatusCode);
         Assert.DoesNotContain("/control-panel", await navigation.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        var showcase = catalogue.Data!.Single(module => module.Key == "Showcase");
+        var showcase = catalogue.Data!.Single(module => module.Key == "showcase");
         using var disabledModule = await vendor.PutAsJsonAsync($"/api/v1/control-plane/modules/{showcase.Id}", new SaveModuleRequest(showcase.Key, showcase.Name, showcase.Description, false));
         disabledModule.EnsureSuccessStatusCode();
         using var hiddenNavigation = await demo.GetAsync("/api/v1/iam/admin/menus/navigation/Sidebar");
@@ -75,7 +75,7 @@ public sealed class VendorWorkspaceTests(StarterTemplateWebApplicationFactory fa
         using var restoredNavigation = await demo.GetAsync("/api/v1/iam/admin/menus/navigation/Sidebar");
         Assert.Contains("/overview", await restoredNavigation.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Contains("/payments", await restoredNavigation.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        var payments = catalogue.Data!.Single(module => module.Key == "Payments");
+        var payments = catalogue.Data!.Single(module => module.Key == "payments");
         using var disabledPayments = await vendor.PostAsJsonAsync($"/api/v1/control-plane/modules/{payments.Id}/lifecycle", new ModuleLifecycleRequest(ModuleLifecycleAction.Disable));
         Assert.True((await disabledPayments.Content.ReadFromJsonAsync<AppResponse<ModuleResponse>>())!.IsSuccess);
         using var hiddenPayments = await demo.GetAsync("/api/v1/iam/admin/menus/navigation/Sidebar");
@@ -88,7 +88,7 @@ public sealed class VendorWorkspaceTests(StarterTemplateWebApplicationFactory fa
         Assert.True((await retiredDraft.Content.ReadFromJsonAsync<AppResponse<ModuleResponse>>())!.Data!.IsRetired);
         using var reviveDraft = await vendor.PostAsJsonAsync($"/api/v1/control-plane/modules/{draft.Data.Id}/lifecycle", new ModuleLifecycleRequest(ModuleLifecycleAction.Enable));
         Assert.False((await reviveDraft.Content.ReadFromJsonAsync<AppResponse<ModuleResponse>>())!.IsSuccess);
-        var iam = catalogue.Data!.Single(module => module.Key == "IAM");
+        var iam = catalogue.Data!.Single(module => module.Key == "iam");
         using var disableEssential = await vendor.PostAsJsonAsync($"/api/v1/control-plane/modules/{iam.Id}/lifecycle", new ModuleLifecycleRequest(ModuleLifecycleAction.Disable));
         Assert.False((await disableEssential.Content.ReadFromJsonAsync<AppResponse<ModuleResponse>>())!.IsSuccess);
         using var blockedPayment = await demo.PostAsJsonAsync("/api/v1/shared/payments/checkout", new { });

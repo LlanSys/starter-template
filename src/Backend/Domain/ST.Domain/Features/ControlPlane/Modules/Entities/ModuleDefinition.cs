@@ -1,10 +1,12 @@
+using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
 namespace ST.Domain.Features.ControlPlane.Modules.Entities;
 
 public sealed class ModuleDefinition : IAuditable
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
-    public required string Key { get; set; }
+    private string _key = string.Empty;
+    public required string Key { get => _key; set => _key = ModuleKeys.Normalize(value); }
     public required string Name { get; set; }
     public string Description { get; set; } = string.Empty;
     public string[] DependencyKeys { get; set; } = [];
