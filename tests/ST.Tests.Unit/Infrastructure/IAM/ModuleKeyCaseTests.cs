@@ -24,7 +24,7 @@ namespace ST.Tests.Unit.Infrastructure.IAM;
 /// <summary>
 /// A role made from a module's role template stores the template's module key. The tenant's enabled modules come from
 /// the module catalogue. When the two differ only in case (for example "accounting" and "Accounting"), the role must
-/// keep its permissions. SQLite compares text case-sensitively, like PostgreSQL, so these tests run the real queries.
+/// keep its permissions. SQLite compares text case-sensitively, like a case-sensitive database collation, so these tests run the real queries.
 /// </summary>
 public sealed class ModuleKeyCaseTests
 {
