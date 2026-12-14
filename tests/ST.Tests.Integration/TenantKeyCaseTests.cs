@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
 using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
+using ST.Persistence.Common;
 using ST.Persistence.Features.ControlPlane.DataContext;
 using ST.Persistence.Features.ControlPlane.Tenants.Repositories;
 using ST.Tests.Integration.TestFixtures;
@@ -49,7 +50,7 @@ public abstract class TenantKeyCaseTests<TFixture>(TFixture fixture) : IClassFix
             NewTenant("acme-holdings", "Acme Holdings", "Shop.Example.COM."),
             NewTenant("acme-east", "ACME East", "east.example.com"),
             NewTenant("beta", "Beta 100% Ltd", "beta.example.com"),
-            NewTenant("gamma", "Gamma_Co", "gamma.example.com"));
+            NewTenant("gamma", "Gamma_Co", "gamma.example.com", "Billing@Gamma.example"));
         await context.SaveChangesAsync();
     }
 
@@ -97,8 +98,25 @@ public abstract class TenantKeyCaseTests<TFixture>(TFixture fixture) : IClassFix
         Assert.Equal(expected, found.Order(StringComparer.Ordinal));
     }
 
-    private static Tenant NewTenant(string identifier, string displayName, string hostName) => new()
+    [Theory]
+    [InlineData("BILLING@gamma", new[] { "gamma" })]
+    [InlineData("east", new[] { "acme-east" })]
+    [InlineData("example", new[] { "gamma" })]
+    public async Task Search_over_several_columns_matches_any_column_and_skips_nulls(string search, string[] expected)
     {
+        await using var scope = _services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ControlPlaneDBContext>();
+
+        var found = await context.Tenants.AsNoTracking()
+            .WhereAnyContains(context, search, tenant => tenant.ContactEmail, tenant => tenant.DisplayName)
+            .Select(tenant => tenant.Identifier).ToListAsync();
+
+        Assert.Equal(expected, found.Order(StringComparer.Ordinal));
+    }
+
+    private static Tenant NewTenant(string identifier, string displayName, string hostName, string? contactEmail = null) => new()
+    {
+        ContactEmail = contactEmail,
         Identifier = identifier,
         DisplayName = displayName,
         HostName = hostName,
