@@ -1,3 +1,4 @@
+using ST.Persistence.Common;
 using System.Security.Claims;
 using System.Text.Json;
 using MediatR;
@@ -51,8 +52,7 @@ internal sealed partial class PlatformStaffService(
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(u => u.UserName!.Contains(term) || u.Email!.Contains(term) || u.FirstName.Contains(term) || u.LastName.Contains(term));
+            query = query.WhereAnyContains(db, search, u => u.UserName, u => u.Email, u => u.FirstName, u => u.LastName);
         }
 
         var count = await query.CountAsync(ct).ConfigureAwait(false);
