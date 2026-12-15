@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -45,20 +46,8 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         var legacy = await AddCredentialAsync(services, owner, null);
         var foreign = await AddCredentialAsync(services, other, serverDomain);
         using var client = await SignedInClientAsync(services, owner);
-        // Passkey sign-in shares the LoginPolicy budget. Use a host without rate limiting so these attempts don't
-        // queue other tests' sign-ins in the shared host past their client timeout.
-        await using var unlimited = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["RateLimiting:Enabled"] = "false"
-            })));
-
-        using var anonymous = unlimited.CreateClient(new()
-        {
-            HandleCookies = false
-        });
-
-        anonymous.DefaultRequestHeaders.Add("X-Tenant-Id", tenant.ToString());
+        await using var unlimited = WithoutRateLimiting();
+        using var anonymous = Anonymous(unlimited, tenant);
 
         var listed = await ListAsync(client);
         Assert.Equal(3, listed.Count);
@@ -97,6 +86,63 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         Assert.DoesNotContain(await ListAsync(client), item => item.Id == current.Id);
         Assert.Equal("Invalid login attempt.", await PasskeySignInMessageAsync(anonymous, null, current));
         Assert.Equal("Invalid login attempt.", await PasskeySignInMessageAsync(anonymous, owner.UserName, current));
+    }
+
+    [Fact]
+    public async Task TypedUserNameOrEmailFindsThePasskeyOwnerAndAUserNameWinsOverAnotherAccountsEmail()
+    {
+        var tenant = Guid.CreateVersion7();
+        await factory.RegisterTenantAsync(tenant);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<IWorkspaceTenantOverride>().TenantId = tenant;
+        var emailed = await CreateUserAsync(services, tenant, "passkey-emailed");
+        var named = await CreateUserAsync(services, tenant, "passkey-named");
+        var emailedPasskey = await AddCredentialAsync(services, emailed, null);
+        var namedPasskey = await AddCredentialAsync(services, named, null);
+        await using var unlimited = WithoutRateLimiting();
+        using var anonymous = Anonymous(unlimited, tenant);
+
+        // Finding the owner's passkey takes sign-in as far as signature verification (which the fake assertion fails).
+        foreach (var typed in new[] { emailed.UserName!, emailed.UserName!.ToUpperInvariant(), emailed.Email!, $" {emailed.Email!.ToUpperInvariant()} " })
+        {
+            Assert.Equal("Passkey validation failed.", await PasskeySignInMessageAsync(anonymous, typed, emailedPasskey));
+        }
+
+        using var unknown = await anonymous.PostAsJsonAsync($"{Auth}/passkey/login/options",
+            new RequestPasskeyLoginOptionsRequest($"nobody-{Guid.CreateVersion7():N}@example.test"));
+
+        Assert.False(unknown.IsSuccessStatusCode);
+        Assert.Equal("Invalid login attempt.", await ProblemDetailAsync(unknown));
+
+        // Another account takes that email as its user name: the typed text now means the account named so.
+        var users = services.GetRequiredService<UserManager<AppUser>>();
+        Assert.True((await users.SetUserNameAsync(named, emailed.Email)).Succeeded);
+
+        Assert.Equal("Passkey validation failed.", await PasskeySignInMessageAsync(anonymous, emailed.Email, namedPasskey));
+        Assert.Equal("Invalid login attempt.", await PasskeySignInMessageAsync(anonymous, emailed.Email, emailedPasskey));
+    }
+
+    // Passkey sign-in shares the LoginPolicy budget. Use a host without rate limiting so these attempts don't
+    // queue other tests' sign-ins in the shared host past their client timeout.
+    private WebApplicationFactory<Program> WithoutRateLimiting()
+    {
+        return factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RateLimiting:Enabled"] = "false"
+            })));
+    }
+
+    private static HttpClient Anonymous(WebApplicationFactory<Program> host, Guid tenant)
+    {
+        var client = host.CreateClient(new()
+        {
+            HandleCookies = false
+        });
+
+        client.DefaultRequestHeaders.Add("X-Tenant-Id", tenant.ToString());
+        return client;
     }
 
     private static async Task<AppUser> CreateUserAsync(IServiceProvider services, Guid tenant, string prefix)
