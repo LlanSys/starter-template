@@ -42,6 +42,10 @@ internal sealed class VerifyTotpCode(
     IOptions<JwtSettings> jwtSettings,
     ILogger<VerifyTotpCode> logger, SignInChallengeFactory challengeFactory, TimeProvider timeProvider) : IRequestHandler<VerifyOtpCommand, AppResponse<VerifyOtpResponse>>
 {
+    // One answer until the caller proves the first factor, so it does not tell whether the account exists or has an
+    // authenticator setup waiting.
+    private const string SignInAgain = "Sign in again before verifying your authenticator.";
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
     public async Task<AppResponse<VerifyOtpResponse>> Handle(VerifyOtpCommand command, CancellationToken cancellationToken)
@@ -55,7 +59,7 @@ internal sealed class VerifyTotpCode(
             if (user == null || user.Kind != AccountKind.Human || !user.IsActive || user.IsDeleted || !user.EmailConfirmed)
             {
                 ServiceLogDefinitions.Log2FAVerificationAttemptNonExistentUser(logger, request.UserId);
-                return AppResponses.Failure<VerifyOtpResponse>("User not found");
+                return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized(SignInAgain));
             }
 
             var proof = challengeFactory.Validate(user, request.ChallengeToken);
@@ -75,7 +79,7 @@ internal sealed class VerifyTotpCode(
                     || enrollmentSession.FindFirstValue(ClaimTypes.NameIdentifier) != user.Id
                     || enrollmentSession.FindFirstValue("tenant_id") != user.TenantId.ToString())
                 {
-                    return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized("Sign in before verifying authenticator setup."));
+                    return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized(SignInAgain));
                 }
 
                 ServiceLogDefinitions.LogUsingTempSecret(logger, user.Id);
@@ -120,7 +124,7 @@ internal sealed class VerifyTotpCode(
                 if (!firstFactor)
                 {
                     ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
-                    return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized("Sign in again before verifying your authenticator."));
+                    return AppResponses.Failure<VerifyOtpResponse>(AppError.Unauthorized(SignInAgain));
                 }
 
                 verification = await VerifyUserTotpAsync(user, request.Code, cancellationToken).ConfigureAwait(false);

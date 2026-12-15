@@ -49,7 +49,6 @@ public sealed class ApiAuthorizationTests
         "AcceptInvitation",
         "ForgotPassword",
         "GetCurrentUser",
-        "GetOtpStatus",
         "Login",
         "Logout",
         "RefreshToken",

@@ -38,25 +38,29 @@ internal sealed class SendEmailOtp(
     public async Task<AppResponse<SendEmailOtpResponse>> Handle(SendEmailOtpCommand command, CancellationToken ct)
     {
         var request = command.Request;
-        var user = await userManager.FindByIdAsync(request.UserId).ConfigureAwait(false);
 
-        if (user == null || string.IsNullOrWhiteSpace(user.Email))
+        if (!command.FromServerFlow
+            && !string.Equals(request.Purpose, OtpPurpose.Login.ToString(), StringComparison.OrdinalIgnoreCase))
         {
-            return AppResponses.Failure<SendEmailOtpResponse>("User not found");
+            return AppResponses.Failure<SendEmailOtpResponse>(AppError.Forbidden("Only login codes can be requested here."));
         }
 
-        if (!command.FromServerFlow)
-        {
-            if (!string.Equals(request.Purpose, OtpPurpose.Login.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                return AppResponses.Failure<SendEmailOtpResponse>(AppError.Forbidden("Only login codes can be requested here."));
-            }
+        var user = await userManager.FindByIdAsync(request.UserId).ConfigureAwait(false);
 
-            if (!IsFirstFactorChallenge(user, request.ChallengeToken))
+        // An unknown account and a missing challenge get one answer. Anything more specific comes after the challenge.
+        if (!command.FromServerFlow && (user is null || !IsFirstFactorChallenge(user, request.ChallengeToken)))
+        {
+            if (user is not null)
             {
                 ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
-                return AppResponses.Failure<SendEmailOtpResponse>(AppError.Unauthorized("Sign in again before requesting a login code."));
             }
+
+            return AppResponses.Failure<SendEmailOtpResponse>(AppError.Unauthorized("Sign in again before requesting a login code."));
+        }
+
+        if (user is null || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return AppResponses.Failure<SendEmailOtpResponse>("User not found");
         }
 
         if (!user.IsActive || user.IsDeleted)

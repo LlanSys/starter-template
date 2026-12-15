@@ -99,6 +99,88 @@ public sealed class PasswordSignInLookupTests
         Assert.Equal(0, await fixture.FailedCountAsync(second.Id));
     }
 
+    [Theory]
+    [InlineData("unknown", "not-the-password")]
+    [InlineData("unknown", Password)]
+    [InlineData("active", "not-the-password")]
+    [InlineData("inactive", "not-the-password")]
+    [InlineData("unconfirmed", "not-the-password")]
+    [InlineData("locked", "not-the-password")]
+    [InlineData("locked", Password)]
+    [InlineData("locked and inactive", Password)]
+    [InlineData("without a password", "not-the-password")]
+    [InlineData("without a password and locked", "not-the-password")]
+    public async Task Every_refusal_gives_one_answer_after_one_password_hash(string state, string password)
+    {
+        using var fixture = new Fixture();
+
+        if (state != "unknown")
+        {
+            await fixture.AddUserAsync("amani.wanjiru", "amani@jamii.example", user =>
+            {
+                user.IsActive = !state.Contains("inactive", StringComparison.Ordinal);
+                user.EmailConfirmed = state != "unconfirmed";
+                user.LockoutEnd = state.Contains("locked", StringComparison.Ordinal) ? DateTimeOffset.UtcNow.AddMinutes(5) : null;
+                user.PasswordHash = state.StartsWith("without", StringComparison.Ordinal) ? null : user.PasswordHash;
+            });
+        }
+
+        var hasher = fixture.CountPasswordHashes();
+
+        var response = await fixture.SignInAsync("amani@jamii.example", password);
+
+        Assert.False(response.IsSuccess);
+        Assert.Equal("Invalid user name, email or password. Repeated failed attempts can lock an account. "
+            + "If you cannot sign in, reset your password or contact support.", response.Message);
+
+        Assert.Equal(1, hasher.Count);
+        Assert.Null(fixture.SignIn.PasswordAcceptedFor);
+    }
+
+    [Theory]
+    [InlineData("inactive", "This account is inactive. Please contact support.")]
+    [InlineData("unconfirmed", "Please confirm your email before logging in.")]
+    public async Task Only_the_right_password_learns_why_an_account_cannot_sign_in(string state, string expected)
+    {
+        using var fixture = new Fixture();
+        await fixture.AddUserAsync("amani.wanjiru", "amani@jamii.example", user =>
+        {
+            user.IsActive = state != "inactive";
+            user.EmailConfirmed = state != "unconfirmed";
+        });
+
+        var response = await fixture.SignInAsync("amani@jamii.example", Password);
+
+        Assert.False(response.IsSuccess);
+        Assert.Equal(expected, response.Message);
+        Assert.Null(fixture.SignIn.PasswordAcceptedFor);
+    }
+
+    [Theory]
+    [InlineData("inactive")]
+    [InlineData("unconfirmed")]
+    public async Task Wrong_passwords_lock_an_account_that_may_not_sign_in(string state)
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync("amani.wanjiru", "amani@jamii.example", user =>
+        {
+            user.IsActive = state != "inactive";
+            user.EmailConfirmed = state != "unconfirmed";
+        });
+
+        var wrong = await fixture.SignInAsync("amani@jamii.example", "not-the-password");
+        Assert.Equal(1, await fixture.FailedCountAsync(user.Id));
+
+        for (var attempt = 2; attempt <= 5; attempt++)
+        {
+            await fixture.SignInAsync("amani@jamii.example", "not-the-password");
+        }
+
+        // Locked now, so even the right password gets the answer a wrong one gets.
+        var right = await fixture.SignInAsync("amani@jamii.example", Password);
+        Assert.Equal(wrong.Message, right.Message);
+    }
+
     private sealed record TestLoginRequest(string UserName, string Password)
         : LoginRequest(UserName, Password, false, null, "test-device");
 
@@ -124,9 +206,24 @@ public sealed class PasswordSignInLookupTests
             get;
         }
 
-        public Task<AppUser> AddUserAsync(string userName, string email)
+        public async Task<AppUser> AddUserAsync(string userName, string email, Action<AppUser>? change = null)
         {
-            return _store.AddUserAsync(userName, email, Password);
+            var user = await _store.AddUserAsync(userName, email, Password);
+
+            if (change is not null)
+            {
+                change(user);
+                Assert.True((await _store.Users.UpdateAsync(user)).Succeeded);
+            }
+
+            return user;
+        }
+
+        public CountingPasswordHasher CountPasswordHashes()
+        {
+            var hasher = new CountingPasswordHasher();
+            _store.Users.PasswordHasher = hasher;
+            return hasher;
         }
 
         public Task<AppResponse<LoginResponse>> SignInAsync(string typed, string password)
@@ -142,6 +239,27 @@ public sealed class PasswordSignInLookupTests
         public void Dispose()
         {
             _store.Dispose();
+        }
+    }
+
+    /// <summary>Counts the slow work: creating a hash and checking one cost the same.</summary>
+    private sealed class CountingPasswordHasher : PasswordHasher<AppUser>
+    {
+        public int Count
+        {
+            get; private set;
+        }
+
+        public override string HashPassword(AppUser user, string password)
+        {
+            Count++;
+            return base.HashPassword(user, password);
+        }
+
+        public override PasswordVerificationResult VerifyHashedPassword(AppUser user, string hashedPassword, string providedPassword)
+        {
+            Count++;
+            return base.VerifyHashedPassword(user, hashedPassword, providedPassword);
         }
     }
 

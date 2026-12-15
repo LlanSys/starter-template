@@ -56,7 +56,7 @@ internal sealed class EmailDeliveryService(
         }
         catch (Exception ex)
         {
-            ServiceLogDefinitions.LogErrorSendingEmail(logger, sendEmailRequest?.To ?? string.Empty, ex);
+            ServiceLogDefinitions.LogErrorSendingEmail(logger, ex);
             return AppResponses.Failure<SendEmailResponse>("Email could not be sent. Please verify email delivery configuration and try again.");
         }
     }
@@ -70,7 +70,7 @@ internal sealed class EmailDeliveryService(
         }
 
         var messageId = $"noop-{Guid.CreateVersion7():N}";
-        ServiceLogDefinitions.LogEmailSent(logger, request.To ?? string.Empty);
+        ServiceLogDefinitions.LogEmailSent(logger);
 
         return AppResponses.Success("Email queued successfully.",
             CreateResponse(messageId, request));
@@ -113,7 +113,7 @@ internal sealed class EmailDeliveryService(
         var messageId = await smtpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
         await smtpClient.DisconnectAsync(true, cancellationToken).ConfigureAwait(false);
 
-        ServiceLogDefinitions.LogEmailSent(logger, request.To ?? string.Empty);
+        ServiceLogDefinitions.LogEmailSent(logger);
 
         return AppResponses.Success("Email queued successfully.",
             CreateResponse(
@@ -176,7 +176,7 @@ internal sealed class EmailDeliveryService(
             ? values.FirstOrDefault()
             : null;
 
-        ServiceLogDefinitions.LogEmailSent(logger, request.To ?? string.Empty);
+        ServiceLogDefinitions.LogEmailSent(logger);
 
         return AppResponses.Success("Email queued successfully.",
             CreateResponse(
@@ -218,7 +218,7 @@ internal sealed class EmailDeliveryService(
         try
         {
             var emailSendOperation = await emailClient.SendAsync(WaitUntil.Completed, emailMessage, cancellationToken).ConfigureAwait(false);
-            ServiceLogDefinitions.LogEmailSent(logger, request.To ?? string.Empty);
+            ServiceLogDefinitions.LogEmailSent(logger);
             return AppResponses.Success("Email queued successfully.", CreateResponse(emailSendOperation.Id ?? Guid.CreateVersion7().ToString(), request));
         }
         catch (RequestFailedException ex)
@@ -273,7 +273,7 @@ internal sealed class EmailDeliveryService(
         var responseContent = await response.Content.ReadFromJsonAsync<ResendResponse>(cancellationToken: cancellationToken).ConfigureAwait(false);
         var messageId = responseContent?.Id;
 
-        ServiceLogDefinitions.LogEmailSent(logger, request.To ?? string.Empty);
+        ServiceLogDefinitions.LogEmailSent(logger);
 
         return AppResponses.Success("Email queued successfully.",
             CreateResponse(
