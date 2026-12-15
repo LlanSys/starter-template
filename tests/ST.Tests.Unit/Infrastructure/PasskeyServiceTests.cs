@@ -34,12 +34,15 @@ public sealed class PasskeyServiceTests
         Assert.Equal(Encoding.UTF8.GetBytes(user.Id), options.User.Id);
         Assert.Equal(credentialId, Assert.Single(options.ExcludeCredentials).Id);
         Assert.NotEmpty(options.Challenge);
+        // Sign-in options list no passkeys, so a passkey the browser cannot discover could never be used.
+        Assert.Equal("required", json.GetProperty("authenticatorSelection").GetProperty("residentKey").GetString());
+        Assert.True(json.GetProperty("authenticatorSelection").GetProperty("requireResidentKey").GetBoolean());
     }
 
     [Fact]
     public async Task AssertionOptions_AllowDiscoverableCredentialsAndRoundTripChallenge()
     {
-        var json = await CreateService().RequestAssertionAsync(string.Empty);
+        var json = await CreateService().RequestAssertionAsync();
         var options = json.Deserialize<AssertionOptions>();
         Assert.NotNull(options);
         Assert.Empty(options.AllowCredentials);

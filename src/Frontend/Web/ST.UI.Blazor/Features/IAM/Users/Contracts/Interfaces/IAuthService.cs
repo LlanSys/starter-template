@@ -25,7 +25,7 @@ public interface IAuthService
     Task<AppResponse<OtpStatusResponse>> GetTotpStatusAsync(string userId);
     Task<AppResponse<JsonElement>> RequestPasskeyRegistrationOptionsAsync();
     Task<AppResponse<bool>> RegisterPasskeyAsync(RegisterPasskeyRequest request);
-    Task<AppResponse<PasskeyLoginOptionsResponse>> RequestPasskeyLoginOptionsAsync(RequestPasskeyLoginOptionsRequest request);
+    Task<AppResponse<PasskeyLoginOptionsResponse>> RequestPasskeyLoginOptionsAsync();
     Task<AppResponse<LoginResponse>> LoginWithPasskeyAsync(LoginWithPasskeyRequest request);
     Task<AppResponse<IReadOnlyList<PasskeyResponse>>> GetPasskeysAsync();
     Task<AppResponse<bool>> RemovePasskeyAsync(Guid passkeyId);

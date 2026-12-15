@@ -6,4 +6,4 @@ using MediatR;
 
 namespace ST.Application.Features.IAM.Users.Commands;
 
-public record RequestPasskeyLoginOptionsCommand(string? Username) : IRequest<AppResponse<PasskeyLoginOptionsResponse>>, INoCacheInvalidation;
+public record RequestPasskeyLoginOptionsCommand : IRequest<AppResponse<PasskeyLoginOptionsResponse>>, INoCacheInvalidation;

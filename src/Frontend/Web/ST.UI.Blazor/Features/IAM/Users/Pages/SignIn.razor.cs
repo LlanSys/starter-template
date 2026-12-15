@@ -313,7 +313,7 @@ public partial class SignIn
         {
             // Fire both in parallel: feature-detect (JS/SignalR) and options fetch (HTTP) have zero dependency on each other
             var isSupportedTask = JSRuntime.InvokeAsync<bool>("webauthn.isConditionalMediationAvailable").AsTask();
-            var optionsTask = AuthService.RequestPasskeyLoginOptionsAsync(new RequestPasskeyLoginOptionsRequest(null));
+            var optionsTask = AuthService.RequestPasskeyLoginOptionsAsync();
 
             await Task.WhenAll(isSupportedTask, optionsTask);
 
@@ -499,8 +499,7 @@ public partial class SignIn
         try
         {
             var form = FormModel ??= new();
-            var optionsResponse = await AuthService.RequestPasskeyLoginOptionsAsync(
-                new RequestPasskeyLoginOptionsRequest(string.IsNullOrWhiteSpace(form.UserName) ? null : form.UserName));
+            var optionsResponse = await AuthService.RequestPasskeyLoginOptionsAsync();
 
             if (!optionsResponse.IsSuccess || optionsResponse.Data is null)
             {

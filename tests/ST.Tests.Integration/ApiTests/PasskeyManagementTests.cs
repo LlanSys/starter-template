@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +28,7 @@ namespace ST.Tests.Integration.ApiTests;
 public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory factory)
 {
     private const string Auth = "/api/v1/iam/auth";
+    private const string Refused = "Invalid login attempt.";
 
     [Fact]
     public async Task OwnerSeesDomainFlagsAndRemovingAPasskeyStopsItSigningIn()
@@ -41,13 +41,19 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         var serverDomain = services.GetRequiredService<IOptions<PasskeySettings>>().Value.ServerDomain.ToLowerInvariant();
         var owner = await CreateUserAsync(services, tenant, "passkey-owner");
         var other = await CreateUserAsync(services, tenant, "passkey-other");
-        var current = await AddCredentialAsync(services, owner, serverDomain);
+        using var passkey = new SoftwarePasskey();
+        var current = await AddCredentialAsync(services, owner, serverDomain, passkey);
         var moved = await AddCredentialAsync(services, owner, "previous." + serverDomain);
         var legacy = await AddCredentialAsync(services, owner, null);
         var foreign = await AddCredentialAsync(services, other, serverDomain);
-        using var client = await SignedInClientAsync(services, owner);
         await using var unlimited = WithoutRateLimiting();
         using var anonymous = Anonymous(unlimited, tenant);
+
+        Assert.Equal(owner.Id, await SignInAsync(unlimited, anonymous, null, owner, passkey, 1));
+        Assert.Equal(owner.Id, await SignInAsync(unlimited, anonymous, owner.UserName, owner, passkey, 2));
+
+        // After the passkey sign-ins, because signing in ends the account's sessions on other devices.
+        using var client = await SignedInClientAsync(services, owner);
 
         var listed = await ListAsync(client);
         Assert.Equal(3, listed.Count);
@@ -57,10 +63,6 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         Assert.Null(listed.Single(item => item.Id == legacy.Id).Domain);
         Assert.False(listed.Single(item => item.Id == legacy.Id).IsUsableHere);
         Assert.DoesNotContain(listed, item => item.Id == foreign.Id);
-
-        // The credential is found, so sign-in reaches signature verification (which the fake assertion fails).
-        Assert.Equal("Passkey validation failed.", await PasskeySignInMessageAsync(anonymous, null, current));
-        Assert.Equal("Passkey validation failed.", await PasskeySignInMessageAsync(anonymous, owner.UserName, current));
 
         using var deniedRemoval = await client.DeleteAsync($"{Auth}/passkeys/{foreign.Id}");
         Assert.False(deniedRemoval.IsSuccessStatusCode);
@@ -84,8 +86,8 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         Assert.False(credentials[moved.Id].IsDeleted);
 
         Assert.DoesNotContain(await ListAsync(client), item => item.Id == current.Id);
-        Assert.Equal("Invalid login attempt.", await PasskeySignInMessageAsync(anonymous, null, current));
-        Assert.Equal("Invalid login attempt.", await PasskeySignInMessageAsync(anonymous, owner.UserName, current));
+        Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, null, owner, passkey, 3));
+        Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, owner.UserName, owner, passkey, 4));
     }
 
     [Fact]
@@ -98,29 +100,81 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         services.GetRequiredService<IWorkspaceTenantOverride>().TenantId = tenant;
         var emailed = await CreateUserAsync(services, tenant, "passkey-emailed");
         var named = await CreateUserAsync(services, tenant, "passkey-named");
-        var emailedPasskey = await AddCredentialAsync(services, emailed, null);
-        var namedPasskey = await AddCredentialAsync(services, named, null);
+        using var emailedPasskey = new SoftwarePasskey();
+        using var namedPasskey = new SoftwarePasskey();
+        await AddCredentialAsync(services, emailed, null, emailedPasskey);
+        await AddCredentialAsync(services, named, null, namedPasskey);
         await using var unlimited = WithoutRateLimiting();
         using var anonymous = Anonymous(unlimited, tenant);
 
-        // Finding the owner's passkey takes sign-in as far as signature verification (which the fake assertion fails).
+        uint counter = 0;
+
         foreach (var typed in new[] { emailed.UserName!, emailed.UserName!.ToUpperInvariant(), emailed.Email!, $" {emailed.Email!.ToUpperInvariant()} " })
         {
-            Assert.Equal("Passkey validation failed.", await PasskeySignInMessageAsync(anonymous, typed, emailedPasskey));
+            Assert.Equal(emailed.Id, await SignInAsync(unlimited, anonymous, typed, emailed, emailedPasskey, ++counter));
         }
-
-        using var unknown = await anonymous.PostAsJsonAsync($"{Auth}/passkey/login/options",
-            new RequestPasskeyLoginOptionsRequest($"nobody-{Guid.CreateVersion7():N}@example.test"));
-
-        Assert.False(unknown.IsSuccessStatusCode);
-        Assert.Equal("Invalid login attempt.", await ProblemDetailAsync(unknown));
 
         // Another account takes that email as its user name: the typed text now means the account named so.
         var users = services.GetRequiredService<UserManager<AppUser>>();
         Assert.True((await users.SetUserNameAsync(named, emailed.Email)).Succeeded);
 
-        Assert.Equal("Passkey validation failed.", await PasskeySignInMessageAsync(anonymous, emailed.Email, namedPasskey));
-        Assert.Equal("Invalid login attempt.", await PasskeySignInMessageAsync(anonymous, emailed.Email, emailedPasskey));
+        Assert.Equal(named.Id, await SignInAsync(unlimited, anonymous, emailed.Email, named, namedPasskey, 1));
+        Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, emailed.Email, emailed, emailedPasskey, ++counter));
+    }
+
+    [Fact]
+    public async Task AnAnonymousCallerCannotTellWhichAccountsExist()
+    {
+        var tenant = Guid.CreateVersion7();
+        await factory.RegisterTenantAsync(tenant);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<IWorkspaceTenantOverride>().TenantId = tenant;
+        var withPasskey = await CreateUserAsync(services, tenant, "passkey-real");
+        var withoutPasskey = await CreateUserAsync(services, tenant, "passkey-none");
+        var inactive = await CreateUserAsync(services, tenant, "passkey-inactive", user => user.IsActive = false);
+        var unconfirmed = await CreateUserAsync(services, tenant, "passkey-unconfirmed", user => user.EmailConfirmed = false);
+        using var passkey = new SoftwarePasskey();
+        using var inactivePasskey = new SoftwarePasskey();
+        using var unconfirmedPasskey = new SoftwarePasskey();
+        using var unregistered = new SoftwarePasskey();
+        await AddCredentialAsync(services, withPasskey, null, passkey);
+        await AddCredentialAsync(services, inactive, null, inactivePasskey);
+        await AddCredentialAsync(services, unconfirmed, null, unconfirmedPasskey);
+        await using var unlimited = WithoutRateLimiting();
+        using var anonymous = Anonymous(unlimited, tenant);
+        var unknown = $"nobody-{Guid.CreateVersion7():N}@example.test";
+
+        // Earlier clients send the typed name with the request for options; it must make no difference.
+        var expected = await OptionsShapeAsync(anonymous, unknown);
+
+        foreach (var typed in new[] { withPasskey.UserName, withPasskey.Email, withoutPasskey.Email, inactive.Email, unconfirmed.Email, null })
+        {
+            Assert.Equal(expected, await OptionsShapeAsync(anonymous, typed));
+        }
+
+        // Guessing with a passkey the server has never seen gives one answer, whoever's name is typed.
+        foreach (var typed in new[] { unknown, withPasskey.UserName, withPasskey.Email, withoutPasskey.Email, inactive.Email, unconfirmed.Email, null })
+        {
+            Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, typed, withPasskey, unregistered, 1));
+        }
+
+        // So does a registered passkey that may not sign in: wrong account, inactive, unconfirmed or a bad signature.
+        Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, unknown, withPasskey, passkey, 1));
+        Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, withoutPasskey.Email, withPasskey, passkey, 1));
+        Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, withPasskey.Email, withoutPasskey, passkey, 1));
+
+        foreach (var typed in new[] { null, inactive.Email })
+        {
+            Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, typed, inactive, inactivePasskey, 1));
+        }
+
+        foreach (var typed in new[] { null, unconfirmed.Email })
+        {
+            Assert.Equal(Refused, await SignInAsync(unlimited, anonymous, typed, unconfirmed, unconfirmedPasskey, 1));
+        }
+
+        Assert.Equal(withPasskey.Id, await SignInAsync(unlimited, anonymous, withPasskey.Email, withPasskey, passkey, 1));
     }
 
     // Passkey sign-in shares the LoginPolicy budget. Use a host without rate limiting so these attempts don't
@@ -145,25 +199,28 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         return client;
     }
 
-    private static async Task<AppUser> CreateUserAsync(IServiceProvider services, Guid tenant, string prefix)
+    private static async Task<AppUser> CreateUserAsync(IServiceProvider services, Guid tenant, string prefix,
+        Action<AppUser>? change = null)
     {
         var name = $"{prefix}-{Guid.CreateVersion7():N}";
         var user = AppUser.CreateSystemUser(DateTimeOffset.UnixEpoch, tenant, name, name + "@example.test", "test");
         user.IsActive = true;
         user.EmailConfirmed = true;
+        change?.Invoke(user);
         Assert.True((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(user)).Succeeded);
         return user;
     }
 
-    private static async Task<Fido2Credential> AddCredentialAsync(IServiceProvider services, AppUser user, string? domain)
+    private static async Task<Fido2Credential> AddCredentialAsync(IServiceProvider services, AppUser user, string? domain,
+        SoftwarePasskey? passkey = null)
     {
         var credential = new Fido2Credential
         {
             UserId = user.Id,
             TenantId = user.TenantId,
-            CredentialId = Guid.CreateVersion7().ToByteArray(),
+            CredentialId = passkey?.CredentialId ?? Guid.CreateVersion7().ToByteArray(),
             UserHandle = Encoding.UTF8.GetBytes(user.Id),
-            PublicKey = [1, 2, 3],
+            PublicKey = passkey?.PublicKey ?? [1, 2, 3],
             CredType = "public-key",
             RegDate = DateTimeOffset.UtcNow,
             RelyingPartyDomain = domain,
@@ -201,33 +258,50 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
         return body.Data!;
     }
 
-    private static async Task<string?> PasskeySignInMessageAsync(HttpClient anonymous, string? username, Fido2Credential credential)
+    /// <summary>The whole answer to a request for options, with only the random and time-ordered values blanked.</summary>
+    private static async Task<string> OptionsShapeAsync(HttpClient anonymous, string? typed)
     {
-        using var optionsResponse = await anonymous.PostAsJsonAsync($"{Auth}/passkey/login/options",
-            new RequestPasskeyLoginOptionsRequest(username));
-
-        var options = await optionsResponse.Content.ReadFromJsonAsync<AppResponse<PasskeyLoginOptionsResponse>>();
-        Assert.True(options!.IsSuccess, options.Message);
-        var id = WebEncoders.Base64UrlEncode(credential.CredentialId);
-        var assertion = JsonSerializer.SerializeToElement(new
+        using var response = await anonymous.PostAsJsonAsync($"{Auth}/passkey/login/options", new
         {
-            id,
-            rawId = id,
-            type = "public-key",
-            response = new
-            {
-                authenticatorData = "AA",
-                clientDataJSON = "AA",
-                signature = "AA",
-                userHandle = "AA"
-            }
+            username = typed
         });
 
-        using var login = await anonymous.PostAsJsonAsync($"{Auth}/passkey/login",
-            new LoginWithPasskeyRequest(username, options.Data!.CorrelationId, assertion));
+        var text = await response.Content.ReadAsStringAsync();
+        var body = JsonSerializer.Deserialize<AppResponse<PasskeyLoginOptionsResponse>>(text, JsonSerializerOptions.Web);
+        Assert.True(body!.IsSuccess, body.Message);
+        Assert.Empty(body.Data!.Options.GetProperty("allowCredentials").EnumerateArray());
+        var headers = string.Join(",", response.Headers.Concat(response.Content.Headers).Select(header => header.Key)
+            .Order(StringComparer.OrdinalIgnoreCase));
 
-        Assert.False(login.IsSuccessStatusCode);
-        return await ProblemDetailAsync(login);
+        var shape = text
+            .Replace(body.Data.CorrelationId.ToString(), "correlation", StringComparison.OrdinalIgnoreCase)
+            .Replace(body.Data.Options.GetProperty("challenge").GetString()!, "challenge", StringComparison.Ordinal);
+
+        return $"{(int)response.StatusCode} {headers} {shape}";
+    }
+
+    /// <summary>Signs in with the passkey; returns the signed-in account's id, or the message when refused.</summary>
+    private static async Task<string?> SignInAsync(WebApplicationFactory<Program> host, HttpClient anonymous, string? typed,
+        AppUser handle, SoftwarePasskey passkey, uint counter)
+    {
+        using var optionsResponse = await anonymous.PostAsync($"{Auth}/passkey/login/options", null);
+        var options = await optionsResponse.Content.ReadFromJsonAsync<AppResponse<PasskeyLoginOptionsResponse>>();
+        Assert.True(options!.IsSuccess, options.Message);
+        var origin = host.Services.GetRequiredService<IOptions<PasskeySettings>>().Value.Origins.First();
+        var assertion = passkey.Sign(options.Data!.Options, origin, handle.Id, counter);
+
+        using var login = await anonymous.PostAsJsonAsync($"{Auth}/passkey/login",
+            new LoginWithPasskeyRequest(typed, options.Data.CorrelationId, assertion));
+
+        if (!login.IsSuccessStatusCode)
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, login.StatusCode);
+            return await ProblemDetailAsync(login);
+        }
+
+        var signedIn = await login.Content.ReadFromJsonAsync<AppResponse<LoginResponse>>();
+        Assert.True(signedIn!.IsSuccess, signedIn.Message);
+        return signedIn.Data!.UserId;
     }
 
     private static async Task<string?> ProblemDetailAsync(HttpResponseMessage response)

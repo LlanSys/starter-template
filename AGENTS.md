@@ -103,6 +103,7 @@ This file is the canonical source of truth and working contract for AI coding to
 <!-- <db:SqlServer> -->
 - SQL Server uses native rowversion.
 <!-- </db:SqlServer> -->
+- Anonymous sign-in and recovery endpoints must not tell a caller whether an account exists. Passkey sign-in options take no user name and list no passkeys (registration requires a discoverable passkey); the sign-in step looks up the passkey before the typed name and gives one message for every refusal. Password reset proves the token before it compares passwords.
 - Passkey challenges and external sign-in authorization codes are temporary tenant-scoped records, deliberately hard-deleted on consumption or expiry. Credential ceremonies require user verification and persisted ownership/uniqueness checks. Passkeys record their relying-party domain (`Passkeys:ServerDomain` at registration); users remove only their own, by audited soft delete.
 
 ## Validation, Logging, And Caching

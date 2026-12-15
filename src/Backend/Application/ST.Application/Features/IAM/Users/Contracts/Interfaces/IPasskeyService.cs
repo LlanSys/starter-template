@@ -10,6 +10,6 @@ public interface IPasskeyService
     Task<JsonElement> RequestNewCredentialAsync(AppUser user, IEnumerable<Fido2Credential> existingCredentials, CancellationToken cancellationToken = default);
     Task<Fido2Credential> MakeNewCredentialAsync(AppUser user, JsonElement attestationResponse, JsonElement originalOptions, CancellationToken cancellationToken = default);
 
-    Task<JsonElement> RequestAssertionAsync(string username, CancellationToken cancellationToken = default);
+    Task<JsonElement> RequestAssertionAsync(CancellationToken cancellationToken = default);
     Task<uint?> MakeAssertionAsync(AppUser user, JsonElement assertionResponse, JsonElement originalOptions, byte[] storedPublicKey, uint storedSignCount, CancellationToken cancellationToken = default);
 }

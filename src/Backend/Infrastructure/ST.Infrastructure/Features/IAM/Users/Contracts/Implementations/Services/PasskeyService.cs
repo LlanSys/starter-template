@@ -50,7 +50,12 @@ public class PasskeyService : IPasskeyService
             {
                 User = fidoUser,
                 ExcludeCredentials = excludeCredentials,
-                AuthenticatorSelection = new AuthenticatorSelection { UserVerification = UserVerificationRequirement.Required },
+                AuthenticatorSelection = new AuthenticatorSelection
+                {
+                    // Sign-in options list no passkeys, so only a discoverable one can be offered back at sign-in.
+                    ResidentKey = ResidentKeyRequirement.Required,
+                    UserVerification = UserVerificationRequirement.Required
+                },
                 AttestationPreference = AttestationConveyancePreference.None,
                 Extensions = new AuthenticationExtensionsClientInputs()
             }
@@ -107,7 +112,7 @@ public class PasskeyService : IPasskeyService
         return credential;
     }
 
-    public Task<JsonElement> RequestAssertionAsync(string username, CancellationToken cancellationToken = default)
+    public Task<JsonElement> RequestAssertionAsync(CancellationToken cancellationToken = default)
     {
         var options = _fido2.GetAssertionOptions(
             new GetAssertionOptionsParams
