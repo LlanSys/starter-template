@@ -89,10 +89,8 @@ internal sealed class LoginWithPasskey(
 
         if (!string.IsNullOrWhiteSpace(command.Username))
         {
-            var normalizedUsername = command.Username.ToUpperInvariant();
-            user = await userManager.Users
-                .Include(u => u.Fido2Credentials)
-                .FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUsername || u.NormalizedEmail == normalizedUsername, cancellationToken)
+            user = await userManager
+                .FindHumanAccountAsync(command.Username, cancellationToken, includePasskeys: true)
                 .ConfigureAwait(false);
 
             credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));

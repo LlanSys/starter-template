@@ -9,7 +9,6 @@ using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.SharedKernel.Dtos.Common;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Distributed;
@@ -28,9 +27,7 @@ internal sealed class RequestPasskeyLoginOptions(
         AppUser? user = null;
         if (!string.IsNullOrWhiteSpace(request.Username))
         {
-            var normalizedUsername = request.Username.ToUpperInvariant();
-            user = await userManager.Users
-                .FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUsername || u.NormalizedEmail == normalizedUsername, cancellationToken).ConfigureAwait(false);
+            user = await userManager.FindHumanAccountAsync(request.Username, cancellationToken).ConfigureAwait(false);
 
             if (user == null || !user.IsActive || user.IsDeleted || !user.EmailConfirmed)
             {
