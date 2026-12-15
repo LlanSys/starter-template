@@ -1,5 +1,6 @@
 using ST.Application.Features.ControlPlane.Modules;
 using ST.Domain.Features.ControlPlane.Contracts;
+using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
 using ST.Domain.Features.ControlPlane.Tenants.Enums;
 using ST.Domain.Features.IAM.Contracts;
@@ -14,7 +15,13 @@ internal sealed class EffectiveModulePolicy(IControlPlaneUnitOfWork unit, ICurre
         if(_pending is null || _scopeTenant != id) { _scopeTenant=id;_pending=LoadAsync(id,cancellationToken); }
         return _pending;
     }
-    private async Task<EffectiveModuleAccess> LoadAsync(Guid tenantId,CancellationToken cancellationToken)
+
+    public Task<EffectiveModuleAccess> PreviewAsync(string moduleKey, CancellationToken cancellationToken = default)
+    {
+        return LoadAsync(tenantProvider.TenantId, cancellationToken, moduleKey);
+    }
+
+    private async Task<EffectiveModuleAccess> LoadAsync(Guid tenantId, CancellationToken cancellationToken, string? additionalModule = null)
     {
         var now = timeProvider.GetUtcNow();
         var definitions = await unit.Modules.ListAsync(ct: cancellationToken).ConfigureAwait(false);
@@ -26,7 +33,7 @@ internal sealed class EffectiveModulePolicy(IControlPlaneUnitOfWork unit, ICurre
             && !flags.Any(f => f.ScopeTenantId == Guid.Empty && string.Equals(f.ModuleKey,x.Key,StringComparison.OrdinalIgnoreCase) && f.Key == "enabled" && !enabledFlags.Contains($"{f.ModuleKey}:enabled")))
             .Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (tenant?.Status != TenantStatus.Active) candidates.Clear();
-        else candidates.IntersectWith(tenant.Assignments);
+        else candidates.IntersectWith(additionalModule is null ? tenant.Assignments : [.. tenant.Assignments, ModuleKeys.Normalize(additionalModule)]);
         var graph = definitions.ToDictionary(x => x.Key, x => x.DependencyKeys, StringComparer.OrdinalIgnoreCase);
         var privatePermissions = await iam.PermissionRepository.ListAsync(ct: cancellationToken).ConfigureAwait(false);
         return new EffectiveModuleAccess { PrivatePermissionModules = privatePermissions.ToDictionary(x => x.Key, x => x.ModuleKey, StringComparer.OrdinalIgnoreCase), InactivePrivatePermissions = privatePermissions.Where(x => !x.IsActive).Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase), Modules = ModuleDependencyGraph.Resolve(graph, candidates), Catalogue = catalogue, EnabledFlags = enabledFlags };

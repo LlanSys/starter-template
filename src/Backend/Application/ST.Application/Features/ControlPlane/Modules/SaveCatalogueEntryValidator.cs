@@ -13,6 +13,7 @@ public sealed class SaveCatalogueEntryValidator : AbstractValidator<SaveCatalogu
         RuleFor(x => x.Request.Path).MaximumLength(240);
         RuleFor(x => x.Request.Icon).Must(MaterialIconKeys.Contains).WithMessage("Select a registered icon.");
         RuleFor(x => x.Request.PermissionKeys).Must(keys => keys is null || keys.Length <= 100);
+        RuleFor(x => x.Request.OptionalPermissionKeys).Must(keys => keys is null || keys.Length <= 100);
         RuleFor(x => x.Request.RoleNames).Must(keys => keys is null || keys.Length <= 100);
     }
 }

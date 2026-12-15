@@ -46,9 +46,26 @@ internal sealed class UpdateRolePermissions(
                 .ToList();
 
             var access = await policy.GetAsync(cancellationToken).ConfigureAwait(false);
-            if (requestedKeys.Any(key => !access.PermissionAvailable(key))) return AppResponses.Failure<RolePermissionsResponse>("Select permissions from enabled modules; platform permissions cannot be assigned here.");
+            var existingClaims = (await roleManager.GetClaimsAsync(role).ConfigureAwait(false))
+                .Where(static claim => claim.Type == "permission")
+                .ToList();
+            var existingKeys = existingClaims.Select(claim => claim.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            // The role may keep an optional permission of a disabled module, but not gain one.
+            var dormant = requestedKeys.Where(key => existingKeys.Contains(key) && access.IsDormantOptional(role.TemplateKey, key))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var activeKeys = requestedKeys.Where(key => !dormant.Contains(key)).ToArray();
+
+            if (activeKeys.Any(key => !access.PermissionAvailable(key))) return AppResponses.Failure<RolePermissionsResponse>("Select permissions from enabled modules; platform permissions cannot be assigned here.");
+
+            // A template's own permissions may come from its module's dependencies and, when optional, from any module.
+            var template = access.RoleTemplate(role.TemplateKey);
+            var templateKeys = (template?.PermissionKeys ?? []).Concat(template?.OptionalPermissionKeys ?? [])
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             if (role.ModuleKey is { } module && (!access.Modules.Contains(module)
-                || requestedKeys.Any(key => !string.Equals(access.RegisteredPermissionModule(key), module, StringComparison.OrdinalIgnoreCase))))
+                || activeKeys.Any(key => !templateKeys.Contains(key)
+                    && !string.Equals(access.RegisteredPermissionModule(key), module, StringComparison.OrdinalIgnoreCase))))
             {
                 return AppResponses.Failure<RolePermissionsResponse>("Select permissions from this role's enabled module.");
             }
@@ -63,7 +80,7 @@ internal sealed class UpdateRolePermissions(
 
             validKeys.AddRange(access.Catalogue.Where(x => x.Kind == ModuleCatalogueKind.Permission && access.EntryAvailable(x)).Select(x => x.Key));
             validKeys.AddRange(EffectiveModuleAccess.TenantSettingsPermissions.Where(access.PermissionAvailable));
-            var invalidKeys = requestedKeys
+            var invalidKeys = activeKeys
                 .Except(validKeys, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
@@ -72,11 +89,6 @@ internal sealed class UpdateRolePermissions(
                 return AppResponses.Failure<RolePermissionsResponse>($"Unknown, inactive, or out-of-scope permission(s): {string.Join(", ", invalidKeys)}.");
             }
 
-            var existingClaims = (await roleManager.GetClaimsAsync(role).ConfigureAwait(false))
-                .Where(static claim => claim.Type == "permission")
-                .ToList();
-
-            var existingKeys = existingClaims.Select(claim => claim.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var removals = existingClaims.Where(claim => access.PermissionAvailable(claim.Value)
                 && !requestedKeys.Contains(claim.Value, StringComparer.OrdinalIgnoreCase)).ToArray();
             var additions = requestedKeys.Where(key => !existingKeys.Contains(key)).ToArray();
@@ -87,6 +99,15 @@ internal sealed class UpdateRolePermissions(
 
             return await unit.ExecuteInTransactionAsync(async () =>
             {
+                // Once held, a permission is no longer pending; otherwise removing it later would not last.
+                if (role.PendingOptionalPermissionKeys.Intersect(additions, StringComparer.OrdinalIgnoreCase).Any())
+                {
+                    role.PendingOptionalPermissionKeys = role.PendingOptionalPermissionKeys
+                        .Except(additions, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    IamGrantUpdateRejectedException.Ensure(await roleManager.UpdateAsync(role).ConfigureAwait(false));
+                }
+
                 foreach (var claim in removals)
                 {
                     IamGrantUpdateRejectedException.Ensure(await roleManager.RemoveClaimAsync(role, claim).ConfigureAwait(false));

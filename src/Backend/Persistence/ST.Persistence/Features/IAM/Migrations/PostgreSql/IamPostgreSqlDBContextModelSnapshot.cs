@@ -17,7 +17,7 @@ namespace ST.Persistence.Features.IAM.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -3110,6 +3110,10 @@ namespace ST.Persistence.Features.IAM.Migrations.PostgreSql
                     b.Property<string>("NormalizedName")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.PrimitiveCollection<string[]>("PendingOptionalPermissionKeys")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.Property<string>("TemplateKey")
                         .HasMaxLength(160)

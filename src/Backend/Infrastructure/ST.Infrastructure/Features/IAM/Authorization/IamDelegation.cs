@@ -46,7 +46,7 @@ internal sealed class IamDelegation(
 
         var names = changed.Select(roleManager.NormalizeKey).ToArray();
         var roles = await iam.Roles.AsNoTracking().Where(role => names.Contains(role.NormalizedName))
-            .Select(role => new { role.Id, role.ModuleKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(role => new { role.Id, role.ModuleKey, role.TemplateKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (roles.Count != changed.Length)
         {
             return false;
@@ -59,9 +59,16 @@ internal sealed class IamDelegation(
         }
 
         var ids = roles.Select(role => role.Id).ToArray();
-        var keys = await iam.RoleClaims.AsNoTracking()
+        var claims = await iam.RoleClaims.AsNoTracking()
             .Where(claim => ids.Contains(claim.RoleId) && claim.ClaimType == "permission")
-            .Select(claim => claim.ClaimValue!).Distinct().ToArrayAsync(cancellationToken).ConfigureAwait(false);
+            .Select(claim => new { claim.RoleId, Key = claim.ClaimValue! }).ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        var templates = roles.ToDictionary(role => role.Id, role => role.TemplateKey, StringComparer.Ordinal);
+
+        // An optional permission of a disabled module grants nothing now, and nobody can hold it to delegate it.
+        var keys = claims.Where(claim => !access.IsDormantOptional(templates[claim.RoleId], claim.Key))
+            .Select(claim => claim.Key)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         return keys.All(key => access.PermissionRegistered(key) && access.PermissionAvailable(key)) && CanDelegate(keys);
     }
 

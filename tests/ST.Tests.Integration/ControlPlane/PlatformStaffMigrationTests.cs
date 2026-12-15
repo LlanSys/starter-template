@@ -94,8 +94,9 @@ public abstract class PlatformStaffMigrationTests<TFixture>(TFixture fixture) : 
             NormalizedName = "COPIED ADMIN",
             TemplateKey = "iam-administrator"
         };
-        db.Roles.AddRange(managed, copied);
         await db.SaveChangesAsync();
+        await EarlierRoles.InsertAsync(db, managed);
+        await EarlierRoles.InsertAsync(db, copied);
         await db.Database.MigrateAsync();
         var settingsGrants = await db.RoleClaims.Where(c => c.ClaimType == "permission" && c.ClaimValue!.StartsWith("tenant-settings.")).ToArrayAsync();
         Assert.Equal(4, settingsGrants.Length);

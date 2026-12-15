@@ -150,6 +150,13 @@ public sealed class TenantsController(ISender sender) : BaseController
         return HandleResponse(await sender.Send(new AddTenantModuleCommand(id, request)).ConfigureAwait(false));
     }
 
+    [HttpGet("{id:guid}/modules/{moduleKey}/access-preview")]
+    [RequirePermission(PlatformPermissions.ManageTenantModules)]
+    public async Task<IActionResult> PreviewModule(Guid id, string moduleKey, CancellationToken cancellationToken)
+    {
+        return HandleResponse(await sender.Send(new PreviewTenantModuleQuery(id, moduleKey), cancellationToken).ConfigureAwait(false));
+    }
+
     [HttpDelete("{id:guid}/modules/{moduleKey}")]
     [RequirePermission(PlatformPermissions.ManageTenantModules)]
     public async Task<IActionResult> RemoveModule(Guid id, string moduleKey)

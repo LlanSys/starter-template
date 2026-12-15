@@ -5,6 +5,7 @@ public sealed class ModuleCatalogueEntry : IAuditable
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     private string _moduleKey = string.Empty;
+    private string[] _optionalPermissionKeys = [];
     public required string ModuleKey { get => _moduleKey; set => _moduleKey = ModuleKeys.Normalize(value); }
     public required string Key { get; set; }
     public required string Title { get; set; }
@@ -16,6 +17,17 @@ public sealed class ModuleCatalogueEntry : IAuditable
     public int DisplayOrder { get; set; }
     public bool ShowInNavigation { get; set; } = true;
     public string[] PermissionKeys { get; set; } = [];
+
+    /// <summary>
+    /// For a role template: permissions of any module, granted only while their module is available. A template works
+    /// without them; <see cref="PermissionKeys"/> are the ones it cannot work without.
+    /// </summary>
+    public string[] OptionalPermissionKeys
+    {
+        get => _optionalPermissionKeys;
+        set => _optionalPermissionKeys = PermissionKeySet.Normalize(value);
+    }
+
     public string[] RoleNames { get; set; } = [];
     public string? FeatureFlag { get; set; }
     public bool IsActive { get; set; } = true;
