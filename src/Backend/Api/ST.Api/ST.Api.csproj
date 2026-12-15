@@ -52,10 +52,4 @@
   <ItemGroup>
     <Folder Include="Logs\" />
   </ItemGroup>
-
-
-
-  <Target Name="DumpEnv" BeforeTargets="Build">
-    <Exec Command="set &gt; ef_env.txt" />
-  </Target>
 </Project>
