@@ -2,9 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
-using ST.Domain.Shared.Contracts.Common;
-using ST.Persistence.Features.ControlPlane.DataContext;
-using ST.Persistence.Features.Shared.DataContext;
 
 namespace ST.DatabaseTools;
 
@@ -15,32 +12,51 @@ internal static class LocalMigrationWorkflow
         TimeProvider clock,
         bool apply,
         bool createMissing,
+        CancellationToken cancellationToken,
+        IReadOnlyList<ModuleContext>? modules = null)
+    {
+        modules ??= ModuleContext.Discover(target.Provider);
+        var contexts = new List<(ModuleContext Module, DbContext Context)>();
+
+        try
+        {
+            foreach (var module in modules)
+            {
+                contexts.Add((module, target.CreateContext(module, clock)));
+            }
+
+            return await RunAsync(contexts, apply, createMissing, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var (_, context) in contexts)
+            {
+                await context.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<bool> RunAsync(
+        List<(ModuleContext Module, DbContext Context)> contexts,
+        bool apply,
+        bool createMissing,
         CancellationToken cancellationToken)
     {
-        var controlPlane = target.CreateControlPlaneContext(clock);
-        await using var controlPlaneLifetime = controlPlane.ConfigureAwait(false);
-
-        var iam = target.CreateIamContext(clock);
-        await using var iamLifetime = iam.ConfigureAwait(false);
-
-        var scope = new MigrationScope();
-        var shared = target.CreateSharedContext(clock, scope, scope);
-        await using var sharedLifetime = shared.ConfigureAwait(false);
-
-        var connection = controlPlane.Database.GetDbConnection();
+        var database = contexts[0].Context;
+        var connection = database.Database.GetDbConnection();
         Console.WriteLine($"Local database '{connection.Database}' on '{connection.DataSource}'.");
 
-        DbContext[] contexts = [controlPlane, iam, shared];
-        var databaseCreator = controlPlane.GetService<IRelationalDatabaseCreator>();
+        var databaseCreator = database.GetService<IRelationalDatabaseCreator>();
         var databaseExists = await databaseCreator.ExistsAsync(cancellationToken).ConfigureAwait(false);
 
         // A missing database, or one with no migration history in any context, gets the fresh baseline in the
-        // documented ControlPlane, IAM, Shared order. A partial or foreign history still goes through the checks below.
+        // documented ControlPlane, IAM, Shared order, then the other modules. A partial or foreign history still goes
+        // through the checks below.
         if (createMissing && (!databaseExists || await HasNoAppliedMigrationsAsync(contexts, cancellationToken).ConfigureAwait(false)))
         {
             Console.WriteLine("Creating the local database from this checkout's migration baseline.");
 
-            foreach (var context in contexts)
+            foreach (var (_, context) in contexts)
             {
                 Console.WriteLine($"Applying migrations for {context.GetType().Name}.");
                 await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
@@ -76,9 +92,11 @@ internal static class LocalMigrationWorkflow
         return remaining is { Count: 0 };
     }
 
-    private static async Task<bool> HasNoAppliedMigrationsAsync(DbContext[] contexts, CancellationToken cancellationToken)
+    private static async Task<bool> HasNoAppliedMigrationsAsync(
+        List<(ModuleContext Module, DbContext Context)> contexts,
+        CancellationToken cancellationToken)
     {
-        foreach (var context in contexts)
+        foreach (var (_, context) in contexts)
         {
             var applied = await context.Database.GetAppliedMigrationsAsync(cancellationToken).ConfigureAwait(false);
 
@@ -91,14 +109,16 @@ internal static class LocalMigrationWorkflow
         return true;
     }
 
-    private static async Task<List<DbContext>?> ReportAsync(DbContext[] contexts, CancellationToken cancellationToken)
+    private static async Task<List<DbContext>?> ReportAsync(
+        List<(ModuleContext Module, DbContext Context)> contexts,
+        CancellationToken cancellationToken)
     {
         var valid = true;
         var pendingContexts = new List<DbContext>();
 
-        foreach (var context in contexts)
+        foreach (var (module, context) in contexts)
         {
-            var pending = await CheckContextAsync(context, cancellationToken).ConfigureAwait(false);
+            var pending = await CheckContextAsync(module, context, cancellationToken).ConfigureAwait(false);
 
             if (pending is null)
             {
@@ -113,14 +133,21 @@ internal static class LocalMigrationWorkflow
         return valid ? pendingContexts : null;
     }
 
-    private static async Task<string[]?> CheckContextAsync(DbContext context, CancellationToken cancellationToken)
+    private static async Task<string[]?> CheckContextAsync(
+        ModuleContext module,
+        DbContext context,
+        CancellationToken cancellationToken)
     {
         var name = context.GetType().Name;
         var known = context.Database.GetMigrations().ToArray();
         var applied = (await context.Database.GetAppliedMigrationsAsync(cancellationToken).ConfigureAwait(false))
             .ToHashSet(StringComparer.Ordinal);
 
-        if (known.Length == 0 || !applied.Contains(known[0]))
+        // A module added after this database was created has no history yet, so its whole baseline is pending.
+        // The platform contexts must already be present; otherwise this is not a StarterTemplate database.
+        var isNewModule = !module.IsPlatform && applied.Count == 0;
+
+        if (known.Length == 0 || (!isNewModule && !applied.Contains(known[0])))
         {
             Console.Error.WriteLine($"{name}: this checkout's initial migration is missing from the local history. Verify the target and use the documented fresh setup for a new database.");
             return null;
@@ -157,11 +184,5 @@ internal static class LocalMigrationWorkflow
         }
 
         return pending;
-    }
-
-    private sealed class MigrationScope : ICurrentTenantProvider, ICurrentActorProvider
-    {
-        public Guid TenantId => Guid.Empty;
-        public string ActorId => ICurrentActorProvider.SystemActor;
     }
 }

@@ -98,6 +98,7 @@ This file is the canonical source of truth and working contract for AI coding to
 
 - The six InitialStarter migrations target fresh databases only. Never apply them as upgrades to an existing application database. Shared baselines include the provider-specific Quartz tables.
 <!-- <db:PostgreSql> -->
+- **Local migrations.** `scripts/refresh-local-stack.ps1` and `scripts/update-local-database.ps1` migrate every context that `ST.DatabaseTools` discovers in the persistence assembly. Name a new context `{Context}{Provider}DBContext` under `Features/{Context}/DataContext`, with history table `__EFMigrationsHistory_{Context}` and connection `{Context}Connection`. Product contexts run by name after ControlPlane, IAM and Shared; keep their migrations independent of each other. Never add a hand-kept context list to the tool. `LocalMigrationCoverageTests` fails when a context is missed. Deployment still names each module by hand in `deploy-azure.yml`, `non-azure-deploy.yml` and `scripts/provision-isolated-stamp.ps1`; `DeploymentMigrationCoverageTests` fails with the module, file and place when one is missing.
 - PostgreSQL uses application-stamped byte concurrency tokens.
 <!-- </db:PostgreSql> -->
 <!-- <db:SqlServer> -->
