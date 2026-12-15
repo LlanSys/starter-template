@@ -53,7 +53,7 @@ For cloud, provision this trusted scanning dependency (or implement and separate
 ## Existing database upgrade
 
 1. Back up the database and private evidence/independent ledger according to the existing recovery runbook. Pause API writers, including native and Docker instances.
-2. Run `scripts/update-local-database.ps1` before `-Apply`. The existing guarded workflow checks all three context histories and model drift.
+2. Run `scripts/update-local-database.ps1` before `-Apply`. The existing guarded workflow checks every module context's history and model drift.
 3. The IAM migration stops on duplicate non-null normalized emails within one tenant. Resolve ownership explicitly; it never merges accounts, deletes accounts or resets credentials. Cross-workspace duplicates are permitted.
 4. Legacy support/Demo proxies are classified only when paired actor/proxy claims, generated username/email and original creator match. Other accounts remain Human and count toward the limit.
 5. The control-plane migration marks existing non-erased evidence Pending and schedules scanning; erased metadata remains Erased. Prior acceptance never silently supplies a clean scan.

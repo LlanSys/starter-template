@@ -48,6 +48,7 @@
     <ProjectReference Include="..\..\src\Backend\Application\ST.Application\ST.Application.csproj" />
     <ProjectReference Include="..\..\src\Backend\Infrastructure\ST.Infrastructure\ST.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Backend\Api\ST.Api\ST.Api.csproj" />
+    <ProjectReference Include="..\..\tools\ST.DatabaseTools\ST.DatabaseTools.csproj" />
   </ItemGroup>
 
   <ItemGroup>

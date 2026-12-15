@@ -100,16 +100,16 @@ If you want a fully containerized stack including SQL Server, run:
 ./scripts/setup-local-app-deployment.ps1 -UseContainerSql
 ```
 
-With `-UseContainerSql` the script prepares the database before it starts the app containers. A missing local database is created from the checkout's migration baseline (ControlPlane, IAM, then Shared). An existing one gets only its pending migrations, after the history and model-drift checks in `scripts/update-local-database.ps1`.
+With `-UseContainerSql` the script prepares the database before it starts the app containers. A missing local database is created from the checkout's migration baseline (ControlPlane, IAM and Shared, then every other module context). An existing one gets only its pending migrations, after the history and model-drift checks in `scripts/update-local-database.ps1`.
 
 ### Automatic refresh after a pull, merge, rebase or branch switch
 
 The committed `.husky` hooks `post-merge`, `post-rewrite` (rebase) and `post-checkout` (branch switch) run `scripts/refresh-local-stack.ps1`, as do `git pull` and `git switch`. It only updates what is already running:
 
-- the local database container gets pending migrations (a missing local database is created);
+- the local database container gets pending migrations for every module context (a missing local database is created);
 - existing API and Blazor containers are rebuilt from the new checkout and restarted.
 
-A failure is reported but never fails the Git operation. Set `SKIP_LOCAL_STACK_REFRESH=1` to skip it, for example during a long rebase, and run the script by hand afterwards. The first local `dotnet build` or `dotnet restore` installs the hooks (`Directory.Build.targets` runs `dotnet tool restore` and `dotnet husky install` while `.husky/_/husky.sh` is missing). It is skipped when `HUSKY=0` or `CI` is set, and when there is no `.git` (Docker builds). To install them without building:
+A failed migration stops the refresh before the app containers are rebuilt, and the script fails when run by hand. From a Git hook, a failure is reported but never fails the Git operation. Set `SKIP_LOCAL_STACK_REFRESH=1` to skip it, for example during a long rebase, and run the script by hand afterwards. The first local `dotnet build` or `dotnet restore` installs the hooks (`Directory.Build.targets` runs `dotnet tool restore` and `dotnet husky install` while `.husky/_/husky.sh` is missing). It is skipped when `HUSKY=0` or `CI` is set, and when there is no `.git` (Docker builds). To install them without building:
 
 ```powershell
 dotnet tool restore

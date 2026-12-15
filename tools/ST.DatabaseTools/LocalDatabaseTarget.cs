@@ -6,14 +6,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 // <db:PostgreSql>
 using Npgsql;
 // </db:PostgreSql>
 using ST.Domain.Shared;
 using ST.Domain.Shared.Contracts.Common;
-using ST.Persistence.Features.ControlPlane.DataContext;
 using ST.Persistence.Features.IAM.DataContext;
-using ST.Persistence.Features.Shared.DataContext;
 using ST.Persistence.Features.Shared.Migrations.Generators;
 
 namespace ST.DatabaseTools;
@@ -47,6 +46,7 @@ internal sealed class LocalDatabaseTarget
 
             localAlias = host == "." || string.Equals(host, "(local)", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(host, "(localdb)", StringComparison.OrdinalIgnoreCase);
+
             reserved.AddRange(["master", "model", "msdb", "tempdb"]);
         }
         // </db:SqlServer>
@@ -73,13 +73,20 @@ internal sealed class LocalDatabaseTarget
         _connection = connection;
     }
 
-    public string Provider { get; }
+    public string Provider
+    {
+        get;
+    }
 
-    private bool Is(string provider) => DatabaseProviders.Is(Provider, provider);
+    private bool Is(string provider)
+    {
+        return DatabaseProviders.Is(Provider, provider);
+    }
 
     public static LocalDatabaseTarget ResolveForMigrations(string provider)
     {
         var explicitConnection = Environment.GetEnvironmentVariable("ST_DATABASE_CONNECTION");
+
         if (!string.IsNullOrWhiteSpace(explicitConnection))
         {
             return new LocalDatabaseTarget(provider, explicitConnection);
@@ -87,12 +94,14 @@ internal sealed class LocalDatabaseTarget
 
         var apiDirectory = Path.GetFullPath("src/Backend/Api/ST.Api");
         var project = Path.Combine(apiDirectory, "ST.Api.csproj");
+
         if (!File.Exists(project))
         {
             throw new LocalDatabaseOperationException("Run the local database command from the StarterTemplate repository root.");
         }
 
         var secretsId = XDocument.Load(project).Descendants("UserSecretsId").FirstOrDefault()?.Value;
+
         if (string.IsNullOrWhiteSpace(secretsId))
         {
             throw new LocalDatabaseOperationException("The API project must declare a UserSecretsId for local database configuration.");
@@ -112,16 +121,18 @@ internal sealed class LocalDatabaseTarget
         }
 
         var connection = configuration.GetConnectionString("DefaultConnection");
+
         if (string.IsNullOrWhiteSpace(connection) || connection.StartsWith("SET_VIA_", StringComparison.OrdinalIgnoreCase)
             || connection.StartsWith("REPLACE_VIA_", StringComparison.OrdinalIgnoreCase))
         {
             throw new LocalDatabaseOperationException("Set the API's ConnectionStrings:DefaultConnection in user secrets, or set ST_DATABASE_CONNECTION for this process.");
         }
 
-        string[] contextConnections = ["ControlPlaneConnection", "IamConnection", "SharedConnection"];
-        foreach (var name in contextConnections)
+
+        foreach (var name in ModuleContext.Discover(provider).Select(context => context.ConnectionName))
         {
             var scopedConnection = configuration.GetConnectionString(name);
+
             if (scopedConnection is not null && !string.Equals(scopedConnection, connection, StringComparison.Ordinal))
             {
                 throw new LocalDatabaseOperationException($"The API overrides {name}. This local workflow requires matching context connections.");
@@ -131,77 +142,50 @@ internal sealed class LocalDatabaseTarget
         return new LocalDatabaseTarget(provider, connection);
     }
 
-    public ControlPlaneDBContext CreateControlPlaneContext(TimeProvider clock)
-    {
-        // <db:SqlServer>
-        if (Is(DatabaseProviders.SqlServer))
-        {
-            return new ControlPlaneSqlServerDBContext(CreateOptions<ControlPlaneSqlServerDBContext>("ControlPlane"), clock);
-        }
-        // </db:SqlServer>
-        // <db:PostgreSql>
-        if (Is(DatabaseProviders.PostgreSql))
-        {
-            return new ControlPlanePostgreSqlDBContext(CreateOptions<ControlPlanePostgreSqlDBContext>("ControlPlane"), clock);
-        }
-        // </db:PostgreSql>
-        throw new LocalDatabaseOperationException($"Unsupported database provider '{Provider}'.");
-    }
-
     public IamDBContext CreateIamContext(TimeProvider clock)
     {
-        // <db:SqlServer>
-        if (Is(DatabaseProviders.SqlServer))
-        {
-            return new IamSqlServerDBContext(CreateOptions<IamSqlServerDBContext>("IAM"), clock);
-        }
-        // </db:SqlServer>
-        // <db:PostgreSql>
-        if (Is(DatabaseProviders.PostgreSql))
-        {
-            return new IamPostgreSqlDBContext(CreateOptions<IamPostgreSqlDBContext>("IAM"), clock);
-        }
-        // </db:PostgreSql>
-        throw new LocalDatabaseOperationException($"Unsupported database provider '{Provider}'.");
+        var iam = ModuleContext.Discover(Provider).Single(context => typeof(IamDBContext).IsAssignableFrom(context.ContextType));
+
+        return (IamDBContext)CreateContext(iam, clock);
     }
 
-    public SharedDBContext CreateSharedContext(TimeProvider clock, ICurrentTenantProvider tenant, ICurrentActorProvider actor)
+    public DbContext CreateContext(ModuleContext module, TimeProvider clock)
     {
-        // <db:SqlServer>
-        if (Is(DatabaseProviders.SqlServer))
-        {
-            return new SharedSqlServerDBContext(CreateOptions<SharedSqlServerDBContext>("Shared"), clock, tenant, actor);
-        }
-        // </db:SqlServer>
-        // <db:PostgreSql>
-        if (Is(DatabaseProviders.PostgreSql))
-        {
-            return new SharedPostgreSqlDBContext(CreateOptions<SharedPostgreSqlDBContext>("Shared"), clock, tenant, actor);
-        }
-        // </db:PostgreSql>
-        throw new LocalDatabaseOperationException($"Unsupported database provider '{Provider}'.");
+        var scope = new MaintenanceScope();
+        using var services = new ServiceCollection()
+            .AddSingleton(clock)
+            .AddSingleton<ICurrentTenantProvider>(scope)
+            .AddSingleton<ICurrentActorProvider>(scope)
+            .BuildServiceProvider();
+
+        return (DbContext)ActivatorUtilities.CreateInstance(services, module.ContextType, CreateOptions(module));
     }
 
-    public DbContextOptions<TContext> CreateOptions<TContext>(string contextName) where TContext : DbContext
+    private DbContextOptions CreateOptions(ModuleContext module)
     {
-        var options = new DbContextOptionsBuilder<TContext>();
-        var historyTable = "__EFMigrationsHistory_" + contextName;
+        var builderType = typeof(DbContextOptionsBuilder<>).MakeGenericType(module.ContextType);
+        var options = (DbContextOptionsBuilder)Activator.CreateInstance(builderType)!;
+
         // <db:SqlServer>
         if (Is(DatabaseProviders.SqlServer))
         {
-            options.UseSqlServer(_connection, sql => sql.MigrationsHistoryTable(historyTable))
+            options.UseSqlServer(_connection, sql => sql.MigrationsHistoryTable(module.HistoryTable))
                 .ReplaceService<IMigrationsSqlGenerator, IdempotentSqlServerMigrationsSqlGenerator>();
+
+            return options.Options;
         }
         // </db:SqlServer>
         // <db:PostgreSql>
         if (Is(DatabaseProviders.PostgreSql))
         {
-            options.UseNpgsql(_connection, npgsql => npgsql.MigrationsHistoryTable(historyTable))
+            options.UseNpgsql(_connection, npgsql => npgsql.MigrationsHistoryTable(module.HistoryTable))
                 .ReplaceService<IMigrationsSqlGenerator, IdempotentNpgsqlMigrationsSqlGenerator>();
+
+            return options.Options;
         }
         // </db:PostgreSql>
 
-        return options.Options;
+        throw new LocalDatabaseOperationException($"Unsupported database provider '{Provider}'.");
     }
 
     internal static bool IsLoopback(string? host)
@@ -209,5 +193,11 @@ internal sealed class LocalDatabaseTarget
         host = host?.Trim('[', ']');
         return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address);
+    }
+
+    private sealed class MaintenanceScope : ICurrentTenantProvider, ICurrentActorProvider
+    {
+        public Guid TenantId => Guid.Empty;
+        public string ActorId => ICurrentActorProvider.SystemActor;
     }
 }

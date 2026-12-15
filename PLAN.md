@@ -69,7 +69,7 @@ The local Docker hardening pass replaces role-name authorization with current ex
 
 ## Local migration workflow
 
-The local migration command checks ControlPlane, IAM and Shared against the selected development database. An explicit `-Apply` upgrades an existing StarterTemplate database after all three histories and model snapshots pass preflight. See the [local database workflow](docs/development/starter-setup.md#check-and-update-an-existing-local-database).
+The local migration command checks every module context against the selected development database. An explicit `-Apply` upgrades an existing StarterTemplate database after all histories and model snapshots pass preflight. See the [local database workflow](docs/development/starter-setup.md#check-and-update-an-existing-local-database).
 
 ## GraphQL transport example
 
