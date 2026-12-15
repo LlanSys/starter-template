@@ -174,12 +174,24 @@ public sealed class IndependentAccountEmailLifecycleTests(StarterTemplateWebAppl
 
     private static async Task<string> ReadEmailAsync(HttpClient client, string subject, string email)
     {
-        using var summary = await client.GetFromJsonAsync<JsonDocument>("/api/v1/messages");
-        var message = summary!.RootElement.GetProperty("messages").EnumerateArray().Single(message =>
-            message.GetProperty("Subject").GetString() == subject && message.GetProperty("To").EnumerateArray()
-                .Any(recipient => recipient.GetProperty("Address").GetString() == email));
+        // Recovery emails are sent after the response, so give them a moment to arrive.
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            using var summary = await client.GetFromJsonAsync<JsonDocument>("/api/v1/messages");
+            var messages = summary!.RootElement.GetProperty("messages").EnumerateArray().Where(message =>
+                message.GetProperty("Subject").GetString() == subject && message.GetProperty("To").EnumerateArray()
+                    .Any(recipient => recipient.GetProperty("Address").GetString() == email)).ToList();
 
-        using var content = await client.GetFromJsonAsync<JsonDocument>("/api/v1/message/" + message.GetProperty("ID").GetString());
-        return content!.RootElement.GetProperty("HTML").GetString()!;
+            if (messages.Count > 0)
+            {
+                var id = Assert.Single(messages).GetProperty("ID").GetString();
+                using var content = await client.GetFromJsonAsync<JsonDocument>("/api/v1/message/" + id);
+                return content!.RootElement.GetProperty("HTML").GetString()!;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        throw new TimeoutException($"No '{subject}' email arrived.");
     }
 }

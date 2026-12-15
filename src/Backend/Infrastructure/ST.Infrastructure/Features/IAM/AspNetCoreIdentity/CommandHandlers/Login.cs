@@ -45,8 +45,9 @@ internal sealed class Login(
     // email is personal data and is never logged.
     private const string NoAccount = "none";
 
-    // One answer for an unknown account and a wrong password, so the response does not tell which one it was.
-    private const string InvalidCredentials = "Invalid user name, email or password.";
+    // One answer for an unknown account, a wrong password and a locked account, so the response does not tell which
+    // one it was. Everyone sees the hint about locking, so it says nothing about the account that was typed.
+    private const string InvalidCredentials = "Invalid user name, email or password. Repeated failed attempts can lock an account. If you cannot sign in, reset your password or contact support.";
 
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
     private readonly MfaSettings _mfaSettings = mfaSettings.Value;
@@ -63,46 +64,58 @@ internal sealed class Login(
 
             if (user == null)
             {
+                SpendPasswordCheckTime(loginRequest.Password);
                 ServiceLogDefinitions.LogSignInUnknownAccount(logger);
                 return AppResponses.Failure<LoginResponse>(InvalidCredentials);
             }
 
-            if (!user.IsActive || user.IsDeleted)
+            // Identity refuses these without hashing the password, which would answer faster than a wrong password.
+            if (user.PasswordHash is null || await userManager.IsLockedOutAsync(user).ConfigureAwait(false))
             {
-                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "account is inactive");
-                return AppResponses.Failure<LoginResponse>("This account is inactive. Please contact support.");
+                SpendPasswordCheckTime(loginRequest.Password);
             }
 
+            var inactive = !user.IsActive || user.IsDeleted;
             var emailConfirmed = await userManager.IsEmailConfirmedAsync(user).ConfigureAwait(false);
 
-            if (!emailConfirmed)
-            {
-                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "email is not confirmed");
-                return AppResponses.Failure<LoginResponse>("Please confirm your email before logging in.");
-            }
-
-            // Sign in the account found above, not the typed text, so the password check, lockout and failed-attempt
+            // Use the account found above, not the typed text, so the password check, lockout and failed-attempt
             // count apply to that account whether a user name or an email was typed. It is the same tracked instance.
-            var signInResult = await signInManager
-                .PasswordSignInAsync(user, loginRequest.Password, loginRequest.RememberMe, true)
-                .ConfigureAwait(false);
+            // An account that may not sign in gets the same check and count, but never a sign-in cookie.
+            var signInResult = inactive || !emailConfirmed
+                ? await signInManager.CheckPasswordSignInAsync(user, loginRequest.Password, true).ConfigureAwait(false)
+                : await signInManager
+                    .PasswordSignInAsync(user, loginRequest.Password, loginRequest.RememberMe, true)
+                    .ConfigureAwait(false);
 
             if (signInResult.IsLockedOut)
             {
                 ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "account is locked out");
-                return AppResponses.Failure<LoginResponse>("Your account is locked due to multiple failed login attempts. Please reset your password or contact support.");
+                return AppResponses.Failure<LoginResponse>(InvalidCredentials);
             }
 
             if (signInResult.IsNotAllowed)
             {
                 ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "sign-in is not allowed");
-                return AppResponses.Failure<LoginResponse>("Sign in not allowed. Please contact support.");
+                return AppResponses.Failure<LoginResponse>(InvalidCredentials);
             }
 
             if (!signInResult.Succeeded && !signInResult.RequiresTwoFactor)
             {
                 ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "wrong password");
                 return AppResponses.Failure<LoginResponse>(InvalidCredentials);
+            }
+
+            // The caller has now proved the password, so telling the account's state reveals nothing to a stranger.
+            if (inactive)
+            {
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "account is inactive");
+                return AppResponses.Failure<LoginResponse>("This account is inactive. Please contact support.");
+            }
+
+            if (!emailConfirmed)
+            {
+                ServiceLogDefinitions.LogSignInRefused(logger, user.Id, "email is not confirmed");
+                return AppResponses.Failure<LoginResponse>("Please confirm your email before logging in.");
             }
 
             var twoFactorEnabled = await userManager.GetTwoFactorEnabledAsync(user).ConfigureAwait(false);
@@ -266,6 +279,15 @@ internal sealed class Login(
             ServiceLogDefinitions.LogLoginError(logger, user?.Id ?? NoAccount, ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Hashing a password costs the same as checking one. Used when there is no hash to check, so the time to answer
+    /// does not tell whether the account exists.
+    /// </summary>
+    private void SpendPasswordCheckTime(string password)
+    {
+        _ = userManager.PasswordHasher.HashPassword(new AppUser(), password);
     }
 
     private bool IsMfaEnrollmentRequired(bool twoFactorEnabled, IEnumerable<string> roles)

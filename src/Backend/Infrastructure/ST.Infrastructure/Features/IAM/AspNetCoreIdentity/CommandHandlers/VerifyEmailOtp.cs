@@ -25,7 +25,8 @@ namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
 /// <summary>
 /// Checks an emailed code. A login code is a second factor only: it completes a sign-in only together with the
-/// challenge token the password or external sign-in step issued for the same user.
+/// challenge token the password or external sign-in step issued for the same user. Until that challenge is proved, and
+/// always for other codes, every refusal gets one answer, so it does not tell whether the account exists.
 /// </summary>
 internal sealed class VerifyEmailOtp(
     UserManager<AppUser> userManager,
@@ -41,32 +42,34 @@ internal sealed class VerifyEmailOtp(
     SignInChallengeFactory challengeFactory,
     TimeProvider timeProvider) : IRequestHandler<VerifyEmailOtpCommand, AppResponse<VerifyEmailOtpResponse>>
 {
+    private const string InvalidCode = "The code is invalid or expired. Request a new code.";
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
     public async Task<AppResponse<VerifyEmailOtpResponse>> Handle(VerifyEmailOtpCommand command, CancellationToken ct)
     {
         var req = command.Request;
+        var isLogin = string.Equals(req.Purpose, "Login", StringComparison.OrdinalIgnoreCase);
         var user = await userManager.FindByIdAsync(req.UserId).ConfigureAwait(false);
+
+        if (isLogin && (user is null || !IsFirstFactorChallenge(user, req.ChallengeToken)))
+        {
+            if (user is not null)
+            {
+                ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
+            }
+
+            return AppResponses.Failure<VerifyEmailOtpResponse>(AppError.Unauthorized("Sign in again before entering your login code."));
+        }
 
         if (user is null || !user.IsActive || user.IsDeleted)
         {
-            return AppResponses.Failure<VerifyEmailOtpResponse>("Account unavailable.");
+            return AppResponses.Failure<VerifyEmailOtpResponse>(isLogin ? "Account unavailable." : InvalidCode);
         }
 
-        if (string.Equals(req.Purpose, "Login", StringComparison.OrdinalIgnoreCase) && !user.EmailConfirmed)
+        if (isLogin && !user.EmailConfirmed)
         {
             return AppResponses.Failure<VerifyEmailOtpResponse>("Confirm your email before signing in.");
-        }
-
-        if (string.Equals(req.Purpose, "Login", StringComparison.OrdinalIgnoreCase))
-        {
-            var proof = challengeFactory.Validate(user, req.ChallengeToken);
-
-            if (proof is null || !SignInChallengeFactory.IsFirstFactorChallenge(proof, user))
-            {
-                ServiceLogDefinitions.LogTwoFactorChallengeRejected(logger, user.Id);
-                return AppResponses.Failure<VerifyEmailOtpResponse>(AppError.Unauthorized("Sign in again before entering your login code."));
-            }
         }
 
         var attemptKey = CacheKeys.EmailOtpAttempts(user.Id);
@@ -75,7 +78,7 @@ internal sealed class VerifyEmailOtp(
 
         if (attempts >= 3)
         {
-            return AppResponses.Failure<VerifyEmailOtpResponse>("Too many attempts. Request a new code.");
+            return AppResponses.Failure<VerifyEmailOtpResponse>(isLogin ? "Too many attempts. Request a new code." : InvalidCode);
         }
 
         var otpKey = CacheKeys.EmailOtp(user.Id);
@@ -83,7 +86,7 @@ internal sealed class VerifyEmailOtp(
 
         if (storedHash == null)
         {
-            return AppResponses.Failure<VerifyEmailOtpResponse>("Code expired. Request a new code.");
+            return AppResponses.Failure<VerifyEmailOtpResponse>(isLogin ? "Code expired. Request a new code." : InvalidCode);
         }
 
         var providedHash = HashCode(user.Id, req.Code, req.Purpose);
@@ -95,7 +98,7 @@ internal sealed class VerifyEmailOtp(
         {
             await cache.SetStringAsync(attemptKey, (attempts + 1).ToString(CultureInfo.InvariantCulture), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) }, ct).ConfigureAwait(false);
             ServiceLogDefinitions.LogInvalidEmailOtp(logger, user.Id);
-            return AppResponses.Failure<VerifyEmailOtpResponse>("Invalid code");
+            return AppResponses.Failure<VerifyEmailOtpResponse>(isLogin ? "Invalid code" : InvalidCode);
         }
 
         await cache.RemoveAsync(otpKey, ct).ConfigureAwait(false);
@@ -125,7 +128,7 @@ internal sealed class VerifyEmailOtp(
                 new VerifyEmailOtpResponse(string.Empty, string.Empty, user.Id, null, true, timeProvider.GetUtcNow(), null!, []));
         }
 
-        if (!string.Equals(req.Purpose, "Login", StringComparison.OrdinalIgnoreCase))
+        if (!isLogin)
         {
             return AppResponses.Success("Code verified",
                 new VerifyEmailOtpResponse(string.Empty, string.Empty, user.Id, null, true, timeProvider.GetUtcNow(), null!, []));
@@ -201,6 +204,12 @@ internal sealed class VerifyEmailOtp(
             expiry,
             appUser,
             claimsResp));
+    }
+
+    private bool IsFirstFactorChallenge(AppUser user, string? token)
+    {
+        var proof = challengeFactory.Validate(user, token);
+        return proof is not null && SignInChallengeFactory.IsFirstFactorChallenge(proof, user);
     }
 
     private static string HashCode(string userId, string code, string purpose)

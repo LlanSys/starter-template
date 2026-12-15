@@ -152,7 +152,7 @@ dotnet run --project tools/ST.DatabaseTools -- SqlServer check-local-authenticat
 
 Use `PostgreSql` for a PostgreSQL database. The first check validates the conversion without saving. The repair changes ciphertext in one transaction and preserves the same authenticator enrollment. The second check should report zero records requiring reprotection. After checking any other protected records, use `-UseSharedLocalKeyRing`, restart both APIs, and verify a fresh authenticator code through each host. If the original keys are unavailable, use the approved account recovery process.
 
-Local Identity lockout is enabled to match production behavior. Five failed password attempts lock the account for five minutes. During local testing, wait for the lockout window to expire or reset the local user row intentionally in the development database; do not keep retrying because each failed password attempt increments the Identity lockout counter.
+Local Identity lockout is enabled to match production behavior. Five failed password attempts lock the account for five minutes. The sign-in page gives a locked account the same message as a wrong password, so check the API log (`account is locked out`) when a correct password is refused. During local testing, wait for the lockout window to expire, complete Forgot password (a successful reset unlocks the account), or reset the local user row intentionally in the development database; do not keep retrying because each failed password attempt increments the Identity lockout counter.
 
 Default app endpoints:
 

@@ -218,14 +218,14 @@ internal static partial class ServiceLogDefinitions
     [LoggerMessage(EventId = 3459, Level = LogLevel.Warning, Message = "Invalid OTP code for user: {UserId}")]
     public static partial void LogInvalidOtpCode(ILogger logger, string userId);
 
-    [LoggerMessage(EventId = 3460, Level = LogLevel.Information, Message = "Email sent successfully to {To}")]
-    public static partial void LogEmailSent(ILogger logger, string to);
+    [LoggerMessage(EventId = 3460, Level = LogLevel.Information, Message = "Email sent successfully")]
+    public static partial void LogEmailSent(ILogger logger);
 
     [LoggerMessage(EventId = 3461, Level = LogLevel.Error, Message = "Failed to send email to user {UserId}: {Errors}")]
     public static partial void LogFailedToSendEmail(ILogger logger, string userId, string errors);
 
-    [LoggerMessage(EventId = 3462, Level = LogLevel.Error, Message = "Error sending email to {To}")]
-    public static partial void LogErrorSendingEmail(ILogger logger, string to, Exception ex);
+    [LoggerMessage(EventId = 3462, Level = LogLevel.Error, Message = "Error sending email")]
+    public static partial void LogErrorSendingEmail(ILogger logger, Exception ex);
 
     [LoggerMessage(EventId = 3467, Level = LogLevel.Error, Message = "Cache {Operation} failed for key {Key}")]
     public static partial void LogCacheOperationError(ILogger logger, string operation, string key, Exception ex);
@@ -263,6 +263,12 @@ internal static partial class ServiceLogDefinitions
 
     [LoggerMessage(EventId = 3479, Level = LogLevel.Error, Message = "Error deleting role {RoleId}")]
     public static partial void LogRoleDeleteError(ILogger logger, string roleId, Exception ex);
+
+    [LoggerMessage(EventId = 3498, Level = LogLevel.Error, Message = "Password recovery request dropped: the delivery queue is full")]
+    public static partial void LogPasswordRecoveryQueueFull(ILogger logger);
+
+    [LoggerMessage(EventId = 3499, Level = LogLevel.Error, Message = "Password recovery email could not be delivered ({FailureType})")]
+    public static partial void LogPasswordRecoveryFailed(ILogger logger, string failureType);
 
     [LoggerMessage(EventId = 3491, Level = LogLevel.Error, Message = "Error updating profile picture for user {UserId}")]
     public static partial void LogProfilePictureUpdateError(ILogger logger, string userId, Exception ex);

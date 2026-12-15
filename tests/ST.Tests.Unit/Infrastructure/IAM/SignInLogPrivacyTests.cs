@@ -89,6 +89,7 @@ public sealed class SignInLogPrivacyTests
     {
         using var fixture = new Fixture();
         var user = await fixture.AddUserAsync(active: false);
+        fixture.SignIn.Result = IdentitySignInResult.Success;
 
         var response = await fixture.SignInAsync(TypedUserName);
 
@@ -105,6 +106,7 @@ public sealed class SignInLogPrivacyTests
     {
         using var fixture = new Fixture();
         var user = await fixture.AddUserAsync(emailConfirmed: false);
+        fixture.SignIn.Result = IdentitySignInResult.Success;
 
         var response = await fixture.SignInAsync(TypedUserName);
 
@@ -259,6 +261,11 @@ public sealed class SignInLogPrivacyTests
         public Exception? Failure
         {
             get; set;
+        }
+
+        public override Task<IdentitySignInResult> CheckPasswordSignInAsync(AppUser user, string password, bool lockoutOnFailure)
+        {
+            return Failure is null ? Task.FromResult(Result) : Task.FromException<IdentitySignInResult>(Failure);
         }
 
         public override Task<IdentitySignInResult> PasswordSignInAsync(AppUser user, string password,

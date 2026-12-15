@@ -102,20 +102,6 @@ public sealed class AuthController(ISender sender) : BaseController
         return HandleResponse(response);
     }
 
-    [HttpGet("otp-status/{userId}")]
-    [AllowAnonymous]
-    [EnableRateLimiting("TwoFactorPolicy")]
-    public async Task<IActionResult> GetOtpStatus(string userId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-
-        var response = await sender
-            .Send(new GetOtpStatusCommand(userId))
-            .ConfigureAwait(false);
-
-        return HandleResponse(response);
-    }
-
     [HttpPost("password/verify")]
     [Authorize]
     [EnableRateLimiting("AuthPolicy")]

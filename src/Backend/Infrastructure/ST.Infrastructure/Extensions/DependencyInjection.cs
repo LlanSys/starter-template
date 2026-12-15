@@ -148,6 +148,9 @@ public static class DependencyInjection
         services.AddScoped<IValidator<PublishKycRetentionPolicyRequest>, PublishKycRetentionPolicyRequestValidator>();
         services.AddScoped<IValidator<KycRetentionActionRequest>, KycRetentionActionRequestValidator>();
         services.AddScoped<SignInChallengeFactory>();
+        services.AddSingleton<PasswordRecoveryQueue>();
+        services.AddScoped<PasswordRecoveryDelivery>();
+        services.AddHostedService<PasswordRecoveryWorker>();
         services.AddScoped<SsoCodeStore>();
         services.AddScoped<IExternalIdentityConnection, ExternalIdentityConnection>();
         services.AddScoped<IAdministratorInvitationService, AdministratorInvitationService>();

@@ -297,6 +297,9 @@ public class AppUser : IdentityUser, ISoftDeletable, IHasDomainEvents
         ArgumentException.ThrowIfNullOrWhiteSpace(updatedBy);
 
         ResetFailedLoginAttempts();
+        // The person has proved control of the account's email, so a lockout from earlier wrong passwords ends here.
+        AccessFailedCount = 0;
+        LockoutEnd = null;
         PasswordLastChanged = now;
         RequirePasswordChange = false;
         MarkUpdated(now, updatedBy);
