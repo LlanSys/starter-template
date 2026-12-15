@@ -227,12 +227,10 @@ public sealed class AuthController(ISender sender) : BaseController
     [HttpPost("passkey/login/options")]
     [AllowAnonymous]
     [EnableRateLimiting("LoginPolicy")]
-    public async Task<IActionResult> RequestPasskeyLoginOptions([FromBody] RequestPasskeyLoginOptionsRequest request)
+    public async Task<IActionResult> RequestPasskeyLoginOptions()
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         var response = await sender
-            .Send(new RequestPasskeyLoginOptionsCommand(request.Username))
+            .Send(new RequestPasskeyLoginOptionsCommand())
             .ConfigureAwait(false);
 
         return HandleResponse(response);

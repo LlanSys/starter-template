@@ -192,14 +192,11 @@ internal sealed class AuthService(IBackendApiClient apiClient, ITokenStorage sto
             request);
     }
 
-    public Task<AppResponse<PasskeyLoginOptionsResponse>> RequestPasskeyLoginOptionsAsync(RequestPasskeyLoginOptionsRequest request)
+    public Task<AppResponse<PasskeyLoginOptionsResponse>> RequestPasskeyLoginOptionsAsync()
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         return apiClient.SendAsync<PasskeyLoginOptionsResponse>(
             HttpMethod.Post,
             Format(_apiSettings.Endpoints.Iam.Auth.PasskeyLoginOptions),
-            request,
             requiresAuthentication: false,
             unavailableMessage: "The identity service is unavailable. Please try again.",
             timeoutMessage: "The identity service timed out. Please try again.");

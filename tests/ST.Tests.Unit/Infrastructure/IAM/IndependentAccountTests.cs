@@ -912,6 +912,32 @@ public sealed class IndependentAccountTests
         }
     }
 
+    [Fact]
+    public async Task PasswordResetComparesWithTheCurrentPasswordOnlyForTheTokenHolder()
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync();
+        user.IsActive = true;
+        user.EmailConfirmed = true;
+        await fixture.Users.UpdateAsync(user);
+
+        var unknown = await ResetAsync("nobody@example.test", Password, "guess");
+        var currentPassword = await ResetAsync(user.Email!, Password, "guess");
+        var otherPassword = await ResetAsync(user.Email!, "AnotherPassword42!", "guess");
+        var holder = await ResetAsync(user.Email!, Password, await fixture.Users.GeneratePasswordResetTokenAsync(user));
+
+        Assert.False(unknown.IsSuccess);
+        Assert.Equal(unknown.Message, currentPassword.Message);
+        Assert.Equal(unknown.Message, otherPassword.Message);
+        Assert.Equal("New password must be different from your current password.", holder.Message);
+
+        Task<AppResponse<bool>> ResetAsync(string email, string password, string token)
+        {
+            return fixture.Reset.Handle(new ResetPasswordCommand(new ResetPasswordRequest(
+                email, password, null, password, token)), CancellationToken.None);
+        }
+    }
+
     [Theory]
     [InlineData("disabled")]
     [InlineData("deleted")]

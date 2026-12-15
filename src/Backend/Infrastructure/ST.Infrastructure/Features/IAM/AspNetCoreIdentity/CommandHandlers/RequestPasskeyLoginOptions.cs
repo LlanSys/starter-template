@@ -10,32 +10,24 @@ using ST.Domain.Features.IAM.Users.Entities;
 using ST.SharedKernel.Dtos.Common;
 using MediatR;
 
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Distributed;
 using ST.SharedKernel.Features.IAM.Users.Dtos;
 
 namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 
+/// <summary>
+/// Issues passkey sign-in options. They never depend on an account: the browser offers the passkeys it holds for this
+/// domain (an empty <c>allowCredentials</c>), so an anonymous caller cannot learn which user names or emails exist.
+/// The account is checked only when the passkey comes back, in <see cref="LoginWithPasskey"/>.
+/// </summary>
 internal sealed class RequestPasskeyLoginOptions(
     IPasskeyService passkeyService,
-    UserManager<AppUser> userManager,
     IIamUnitOfWork unitOfWork, ICurrentTenantProvider tenantProvider,
     TimeProvider timeProvider) : IRequestHandler<RequestPasskeyLoginOptionsCommand, AppResponse<PasskeyLoginOptionsResponse>>
 {
     public async Task<AppResponse<PasskeyLoginOptionsResponse>> Handle(RequestPasskeyLoginOptionsCommand request, CancellationToken cancellationToken)
     {
-        AppUser? user = null;
-        if (!string.IsNullOrWhiteSpace(request.Username))
-        {
-            user = await userManager.FindHumanAccountAsync(request.Username, cancellationToken).ConfigureAwait(false);
-
-            if (user == null || !user.IsActive || user.IsDeleted || !user.EmailConfirmed)
-            {
-                return AppResponses.Failure<PasskeyLoginOptionsResponse>("Invalid login attempt.");
-            }
-        }
-
-        var options = await passkeyService.RequestAssertionAsync(user?.UserName ?? string.Empty, cancellationToken).ConfigureAwait(false);
+        var options = await passkeyService.RequestAssertionAsync(cancellationToken).ConfigureAwait(false);
         var correlationId = Guid.CreateVersion7();
         await unitOfWork.PasskeyChallengeRepository.ReplaceAsync(new PasskeyChallenge
         {
@@ -43,7 +35,7 @@ internal sealed class RequestPasskeyLoginOptions(
             TenantId = tenantProvider.TenantId,
             OptionsJson = JsonSerializer.Serialize(options),
             ExpiresAtUtc = timeProvider.GetUtcNow().UtcDateTime.AddMinutes(5),
-            CreatedBy = user?.Id ?? ICurrentActorProvider.SystemActor
+            CreatedBy = ICurrentActorProvider.SystemActor
         }, cancellationToken).ConfigureAwait(false);
         await unitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 

@@ -1,7 +1,9 @@
+using System.Linq.Expressions;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -11,6 +13,7 @@ using ST.Application.Features.IAM.Users.Commands;
 using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Features.IAM.Users.Entities;
+using ST.Domain.Shared.Contracts.Common;
 using ST.Infrastructure.Configuration;
 using ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 using ST.SharedKernel.Dtos.Common;
@@ -19,15 +22,12 @@ using ST.SharedKernel.Features.IAM.Users.Dtos;
 namespace ST.Tests.Unit.Infrastructure.IAM;
 
 /// <summary>
-/// Passkey sign-in resolves the typed "Username or email" to the same account as password sign-in, both when it asks
-/// for options and when it checks the passkey.
+/// Passkey sign-in resolves the typed "Username or email" to the same account as password sign-in, and gives one answer
+/// to every attempt it refuses.
 /// </summary>
 public sealed class PasskeySignInLookupTests
 {
     private const string Refused = "Invalid login attempt.";
-
-    // The account and its passkey were found, so the handler got as far as checking the signature, which fails here.
-    private const string ReachedSignatureCheck = "Passkey assertion failed.";
 
     [Theory]
     [InlineData("amani.wanjiru")]
@@ -40,12 +40,10 @@ public sealed class PasskeySignInLookupTests
         using var fixture = new Fixture();
         var (user, passkey) = await fixture.AddUserWithPasskeyAsync("amani.wanjiru", "amani@jamii.example");
 
-        var options = await fixture.RequestOptionsAsync(typed);
         var signIn = await fixture.SignInAsync(typed, passkey);
 
-        Assert.True(options.IsSuccess, options.Message);
-        Assert.Equal(user.Id, fixture.OptionsIssuedFor);
-        Assert.Equal(ReachedSignatureCheck, signIn.Message);
+        // The account and its passkey were found, so the handler got as far as checking the signature, which fails here.
+        Assert.Equal(Refused, signIn.Message);
         Assert.Equal(user.Id, fixture.SignatureCheckedFor);
     }
 
@@ -55,10 +53,55 @@ public sealed class PasskeySignInLookupTests
         using var fixture = new Fixture();
         var (_, passkey) = await fixture.AddUserWithPasskeyAsync("amani.wanjiru", "amani@jamii.example");
 
-        var options = await fixture.RequestOptionsAsync("nobody@jamii.example");
-        var signIn = await fixture.SignInAsync("nobody@jamii.example", passkey);
+        fixture.AssertRefused(await fixture.SignInAsync("nobody@jamii.example", passkey));
+    }
 
-        fixture.AssertRefused(options, signIn);
+    [Fact]
+    public async Task Options_are_issued_without_reading_any_account()
+    {
+        using var fixture = new Fixture();
+        await fixture.AddUserWithPasskeyAsync("amani.wanjiru", "amani@jamii.example");
+
+        var (options, queries) = await fixture.RequestOptionsAsync();
+
+        Assert.True(options.IsSuccess, options.Message);
+        Assert.Empty(queries);
+        Assert.Equal(ICurrentActorProvider.SystemActor, fixture.OptionsIssuedFor);
+    }
+
+    [Theory]
+    [InlineData("amani.wanjiru")]
+    [InlineData("amani@jamii.example")]
+    [InlineData("nobody@jamii.example")]
+    [InlineData("")]
+    public async Task An_unregistered_passkey_is_refused_without_looking_up_the_typed_name(string typed)
+    {
+        // The same single query for a real and an unknown name, so the time taken does not tell them apart.
+        using var fixture = new Fixture();
+        await fixture.AddUserWithPasskeyAsync("amani.wanjiru", "amani@jamii.example");
+        fixture.Queries.Clear();
+
+        var signIn = await fixture.SignInAsync(typed, Guid.CreateVersion7().ToByteArray());
+
+        fixture.AssertRefused(signIn);
+        Assert.Contains("Fido2Credentials", Assert.Single(fixture.Queries), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("inactive")]
+    [InlineData("deleted")]
+    [InlineData("unconfirmed")]
+    public async Task An_unavailable_account_gets_the_generic_refusal(string state)
+    {
+        using var fixture = new Fixture();
+        var (user, passkey) = await fixture.AddUserWithPasskeyAsync("amani.wanjiru", "amani@jamii.example");
+        user.IsActive = state != "inactive";
+        user.IsDeleted = state == "deleted";
+        user.EmailConfirmed = state != "unconfirmed";
+        await fixture.SaveAsync();
+
+        fixture.AssertRefused(await fixture.SignInAsync("amani@jamii.example", passkey));
+        fixture.AssertRefused(await fixture.SignInAsync("", passkey));
     }
 
     [Theory]
@@ -72,17 +115,14 @@ public sealed class PasskeySignInLookupTests
         var secondAdded = await (namedAccountFirst ? AddEmailedAsync() : AddNamedAsync());
         var (named, emailed) = namedAccountFirst ? (firstAdded, secondAdded) : (secondAdded, firstAdded);
 
-        var options = await fixture.RequestOptionsAsync("baraka@jamii.example");
         var otherPasskey = await fixture.SignInAsync("baraka@jamii.example", emailed.Passkey);
 
-        Assert.True(options.IsSuccess, options.Message);
-        Assert.Equal(named.User.Id, fixture.OptionsIssuedFor);
         Assert.Equal(Refused, otherPasskey.Message);
         Assert.Null(fixture.SignatureCheckedFor);
 
         var ownPasskey = await fixture.SignInAsync("baraka@jamii.example", named.Passkey);
 
-        Assert.Equal(ReachedSignatureCheck, ownPasskey.Message);
+        Assert.Equal(Refused, ownPasskey.Message);
         Assert.Equal(named.User.Id, fixture.SignatureCheckedFor);
 
         Task<(AppUser User, byte[] Passkey)> AddNamedAsync()
@@ -105,24 +145,20 @@ public sealed class PasskeySignInLookupTests
         var first = await fixture.AddUserWithPasskeyAsync("first.user", "shared@jamii.example");
         var second = await fixture.AddUserWithPasskeyAsync("second.user", "shared@jamii.example");
 
-        var options = await fixture.RequestOptionsAsync("shared@jamii.example");
-
-        fixture.AssertRefused(options, await fixture.SignInAsync("shared@jamii.example", first.Passkey));
-        fixture.AssertRefused(options, await fixture.SignInAsync("shared@jamii.example", second.Passkey));
+        fixture.AssertRefused(await fixture.SignInAsync("shared@jamii.example", first.Passkey));
+        fixture.AssertRefused(await fixture.SignInAsync("shared@jamii.example", second.Passkey));
     }
 
     [Fact]
-    public async Task An_account_that_is_not_a_persons_matches_neither_handler()
+    public async Task An_account_that_is_not_a_persons_is_refused()
     {
         using var fixture = new Fixture();
         var (user, passkey) = await fixture.AddUserWithPasskeyAsync("support.proxy", "support@jamii.example");
         user.MarkAsSupportProxy();
         await fixture.SaveAsync();
 
-        var options = await fixture.RequestOptionsAsync("support.proxy");
-        var signIn = await fixture.SignInAsync("support.proxy", passkey);
-
-        fixture.AssertRefused(options, signIn);
+        fixture.AssertRefused(await fixture.SignInAsync("support.proxy", passkey));
+        fixture.AssertRefused(await fixture.SignInAsync("", passkey));
     }
 
     [Fact]
@@ -132,8 +168,9 @@ public sealed class PasskeySignInLookupTests
         var (user, passkey) = await fixture.AddUserWithPasskeyAsync("amani.wanjiru", "amani@jamii.example");
         fixture.FailSignatureCheckWith(new InvalidOperationException("The signature is not valid."));
 
-        await fixture.SignInAsync("Amani@jamii.example", passkey);
+        var signIn = await fixture.SignInAsync("Amani@jamii.example", passkey);
 
+        Assert.Equal(Refused, signIn.Message);
         var entry = Assert.Single(fixture.LogEntries);
         Assert.Contains(user.Id, entry, StringComparison.Ordinal);
         Assert.DoesNotContain("amani@jamii.example", entry, StringComparison.OrdinalIgnoreCase);
@@ -152,6 +189,11 @@ public sealed class PasskeySignInLookupTests
         {
             _store = new SignInLookupStore(allowDuplicateEmails);
             var unitOfWork = Substitute.For<IIamUnitOfWork>();
+            unitOfWork.Fido2CredentialRepository
+                .FindByCondition(Arg.Any<Expression<Func<Fido2Credential, bool>>>())
+                .Returns(call => _store.Context.Fido2Credentials.AsNoTracking()
+                    .Where(call.Arg<Expression<Func<Fido2Credential, bool>>>()));
+
             unitOfWork.PasskeyChallengeRepository
                 .ConsumeAsync(Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
                 .Returns("{}");
@@ -160,15 +202,14 @@ public sealed class PasskeySignInLookupTests
                 .ReplaceAsync(Arg.Do<PasskeyChallenge>(challenge => OptionsIssuedFor = challenge.CreatedBy), Arg.Any<CancellationToken>())
                 .Returns(Task.CompletedTask);
 
-            _passkeys.RequestAssertionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _passkeys.RequestAssertionAsync(Arg.Any<CancellationToken>())
                 .Returns(JsonSerializer.SerializeToElement(Array.Empty<string>()));
 
             _passkeys.MakeAssertionAsync(Arg.Do<AppUser>(user => SignatureCheckedFor = user.Id), Arg.Any<JsonElement>(),
                     Arg.Any<JsonElement>(), Arg.Any<byte[]>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
                 .Returns((uint?)null);
 
-            _requestOptions = new RequestPasskeyLoginOptions(_passkeys, _store.Users, unitOfWork, _store.Tenant,
-                TimeProvider.System);
+            _requestOptions = new RequestPasskeyLoginOptions(_passkeys, unitOfWork, _store.Tenant, TimeProvider.System);
 
             _login = new LoginWithPasskey(_store.Users, new HttpContextAccessor(), Substitute.For<IJwtService>(),
                 Substitute.For<IClaimsService>(), Substitute.For<IServiceManager>(), unitOfWork, _passkeys,
@@ -184,6 +225,8 @@ public sealed class PasskeySignInLookupTests
         {
             get; private set;
         }
+
+        public List<string> Queries => _store.Queries;
 
         public IReadOnlyList<string> LogEntries => _logger.Entries;
 
@@ -218,15 +261,16 @@ public sealed class PasskeySignInLookupTests
                 Arg.Any<byte[]>(), Arg.Any<uint>(), Arg.Any<CancellationToken>()).ThrowsAsync(exception);
         }
 
-        public Task<AppResponse<PasskeyLoginOptionsResponse>> RequestOptionsAsync(string typed)
+        public async Task<(AppResponse<PasskeyLoginOptionsResponse> Options, List<string> Queries)> RequestOptionsAsync()
         {
-            // Start from nothing tracked, as a request does, so the handlers must load what they need.
-            _store.Context.ChangeTracker.Clear();
-            return _requestOptions.Handle(new RequestPasskeyLoginOptionsCommand(typed), CancellationToken.None);
+            Queries.Clear();
+            var options = await _requestOptions.Handle(new RequestPasskeyLoginOptionsCommand(), CancellationToken.None);
+            return (options, [.. Queries]);
         }
 
         public Task<AppResponse<LoginResponse>> SignInAsync(string typed, byte[] passkey)
         {
+            // Start from nothing tracked, as a request does, so the handler must load what it needs.
             _store.Context.ChangeTracker.Clear();
             var assertion = JsonSerializer.SerializeToElement(new
             {
@@ -236,11 +280,8 @@ public sealed class PasskeySignInLookupTests
             return _login.Handle(new LoginWithPasskeyCommand(typed, Guid.CreateVersion7(), assertion), CancellationToken.None);
         }
 
-        public void AssertRefused(AppResponse<PasskeyLoginOptionsResponse> options, AppResponse<LoginResponse> signIn)
+        public void AssertRefused(AppResponse<LoginResponse> signIn)
         {
-            Assert.False(options.IsSuccess);
-            Assert.Equal(Refused, options.Message);
-            Assert.Null(OptionsIssuedFor);
             Assert.False(signIn.IsSuccess);
             Assert.Equal(Refused, signIn.Message);
             Assert.Null(SignatureCheckedFor);

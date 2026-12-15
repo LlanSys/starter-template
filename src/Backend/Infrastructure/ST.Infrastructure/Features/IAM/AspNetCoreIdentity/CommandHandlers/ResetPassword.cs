@@ -39,6 +39,13 @@ internal sealed class ResetPassword(UserManager<AppUser> users, IIamUnitOfWork u
                 return Rejected();
             }
 
+            // Prove the reset token before comparing with the current password, so only its holder can learn the result.
+            if (!await users.VerifyUserTokenAsync(user, users.Options.Tokens.PasswordResetTokenProvider,
+                    UserManager<AppUser>.ResetPasswordTokenPurpose, request.Token).ConfigureAwait(false))
+            {
+                return Rejected();
+            }
+
             if (await users.CheckPasswordAsync(user, password).ConfigureAwait(false))
             {
                 return AppResponses.Failure<bool>("New password must be different from your current password.");

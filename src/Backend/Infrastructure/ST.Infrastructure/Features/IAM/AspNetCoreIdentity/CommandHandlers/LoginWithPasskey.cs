@@ -45,6 +45,10 @@ internal sealed class LoginWithPasskey(
     IOptions<JwtSettings> jwtSettings,
     ILogger<LoginWithPasskey> logger) : IRequestHandler<LoginWithPasskeyCommand, AppResponse<LoginResponse>>
 {
+    // One answer for an unknown, unavailable or mismatched account and for a passkey that fails its check, so the
+    // response does not tell which one it was.
+    private const string Refused = "Invalid login attempt.";
+
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
 
     public async Task<AppResponse<LoginResponse>> Handle(LoginWithPasskeyCommand command, CancellationToken cancellationToken)
@@ -84,40 +88,34 @@ internal sealed class LoginWithPasskey(
             return AppResponses.Failure<LoginResponse>("Invalid assertion response. Request new login options.");
         }
 
-        AppUser? user = null;
-        Fido2Credential? credential = null;
+        // Find the passkey before looking at the typed name. Without a registered passkey the same work is done and the
+        // same answer given whatever was typed, so neither the response nor its timing tells whether an account exists.
+        var untrackedCred = await iamUnitOfWork.Fido2CredentialRepository
+            .FindByCondition(c => c.CredentialId == credentialIdBytes)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-        if (!string.IsNullOrWhiteSpace(command.Username))
+        if (untrackedCred == null)
         {
-            user = await userManager
+            return AppResponses.Failure<LoginResponse>(Refused);
+        }
+
+        var user = string.IsNullOrWhiteSpace(command.Username)
+            ? await userManager.Users
+                .Include(u => u.Fido2Credentials)
+                .FirstOrDefaultAsync(u => u.Id == untrackedCred.UserId, cancellationToken)
+                .ConfigureAwait(false)
+            : await userManager
                 .FindHumanAccountAsync(command.Username, cancellationToken, includePasskeys: true)
                 .ConfigureAwait(false);
 
-            credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));
-        }
-        else
-        {
-            // Discoverable credential path: find the credential first
-            var untrackedCred = await iamUnitOfWork.Fido2CredentialRepository
-                .FindByCondition(c => c.CredentialId == credentialIdBytes)
-                .FirstOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
-
-            if (untrackedCred != null)
-            {
-                user = await userManager.Users
-                    .Include(u => u.Fido2Credentials)
-                    .FirstOrDefaultAsync(u => u.Id == untrackedCred.UserId, cancellationToken)
-                    .ConfigureAwait(false);
-
-                // Use the tracked credential so EF can detect changes to SignatureCounter
-                credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));
-            }
-        }
+        // Use the tracked credential so EF can detect changes to SignatureCounter. It is missing when the typed name
+        // belongs to a different account than the passkey.
+        var credential = user?.Fido2Credentials.FirstOrDefault(c => c.CredentialId.SequenceEqual(credentialIdBytes));
 
         if (user == null || user.Kind != AccountKind.Human || !user.IsActive || user.IsDeleted || !user.EmailConfirmed || credential == null)
         {
-            return AppResponses.Failure<LoginResponse>("Invalid login attempt.");
+            return AppResponses.Failure<LoginResponse>(Refused);
         }
 
         try
@@ -126,7 +124,7 @@ internal sealed class LoginWithPasskey(
 
             if (newSignCount == null)
             {
-                return AppResponses.Failure<LoginResponse>("Passkey assertion failed.");
+                return AppResponses.Failure<LoginResponse>(Refused);
             }
 
             // Update the signature counter
@@ -136,7 +134,7 @@ internal sealed class LoginWithPasskey(
         catch (Exception ex)
         {
             ServiceLogDefinitions.LogPasskeyAssertionException(logger, user.Id, ex);
-            return AppResponses.Failure<LoginResponse>("Passkey validation failed.");
+            return AppResponses.Failure<LoginResponse>(Refused);
         }
 
 

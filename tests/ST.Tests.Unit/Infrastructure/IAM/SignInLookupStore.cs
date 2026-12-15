@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -34,6 +35,7 @@ internal sealed class SignInLookupStore : IDisposable
         _connection.Open();
         Context = new TestIamDBContext(new DbContextOptionsBuilder<TestIamDBContext>().UseSqlite(_connection)
             .ReplaceService<IModelCacheKeyFactory, DuplicateEmailModelCacheKey>()
+            .LogTo(Queries.Add, [RelationalEventId.CommandExecuted])
             .Options, Tenant, actor, allowDuplicateEmails);
 
         Context.Database.EnsureCreated();
@@ -44,6 +46,9 @@ internal sealed class SignInLookupStore : IDisposable
     }
 
     public Guid TenantId { get; } = Guid.CreateVersion7();
+
+    /// <summary>The database commands run so far, without their parameter values.</summary>
+    public List<string> Queries { get; } = [];
 
     public ICurrentTenantProvider Tenant
     {
