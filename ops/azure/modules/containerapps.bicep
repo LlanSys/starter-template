@@ -180,6 +180,15 @@ resource apiApp 'Microsoft.App/containerApps@2023-05-01' = if (manageContainerAp
               name: 'AllowedOrigins__0'
               value: 'https://${uiAppName}.${containerAppEnv.properties.defaultDomain}'
             }
+            // Passkeys belong to the web app's host. Behind a custom domain, set both to that domain before anyone registers one.
+            {
+              name: 'Passkeys__ServerDomain'
+              value: '${uiAppName}.${containerAppEnv.properties.defaultDomain}'
+            }
+            {
+              name: 'Passkeys__Origins__0'
+              value: 'https://${uiAppName}.${containerAppEnv.properties.defaultDomain}'
+            }
             {
               name: 'Messaging__Transport'
               value: 'AzureServiceBus'

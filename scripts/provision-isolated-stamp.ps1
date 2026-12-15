@@ -92,6 +92,7 @@ try {
         "Tenant__CentralApiHosts__0=$apiHost", "JwtSettings__Issuer=$realm", "JwtSettings__Audience=$realm",
         "EmailSettings__ClientBaseUrl=https://$uiHost", "ExternalSignIn__PublicApiOrigin=https://$apiHost",
         "ExternalSignIn__ClientOrigins__0=https://$uiHost",
+        "Passkeys__ServerDomain=$uiHost", "Passkeys__Origins__0=https://$uiHost",
         "TrustedForwardedHeaders__Networks__0=$($env:PROVISIONING_TRUSTED_PROXY_CIDR)",
         'DevelopmentSeed__Enabled=false','ControlPlane__Provisioning__Enabled=false','EmailSettings__Provider=AzureCommunication'
     )

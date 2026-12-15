@@ -81,6 +81,10 @@ JwtSettings__SecretKey=<Generate-A-Strong-256Bit-Random-String-Here>
 BackendApi__BaseUrl=https://<your-blazor-domain>/api/  # If API and Blazor share a domain
 AllowedOrigins__0=https://<your-blazor-domain>
 
+# Passkeys belong to the web app's domain; the API does not start without these
+Passkeys__ServerDomain=<your-blazor-domain>
+Passkeys__Origins__0=https://<your-blazor-domain>
+
 # Redis Configuration
 CacheSettings__Provider=Redis
 CacheSettings__Redis__ConnectionString=rediss://[user]:[password]@[host]:[port]
