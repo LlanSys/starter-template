@@ -16,7 +16,7 @@
                 <MudItem xs="12"
                          Class="d-flex align-center">
                     <MudText Typo="Typo.body1"
-                             Class="flex-grow-1">@(_modules.FirstOrDefault(option => option.Key.Equals(module, StringComparison.OrdinalIgnoreCase))?.Name ?? module)</MudText>
+                             Class="flex-grow-1">@ModuleName(module)</MudText>
                     @if (module.Equals("Core", StringComparison.OrdinalIgnoreCase) || module.Equals("IAM", StringComparison.OrdinalIgnoreCase))
                     {
                         <MudText Typo="Typo.caption">Required</MudText>
@@ -41,7 +41,7 @@
                                Label="Module"
                                Margin="Margin.Dense"
                                Variant="Variant.Outlined"
-                               Disabled="_isBusy">
+                               Disabled="@(_isBusy || _preview is not null)">
                         @foreach (var option in _modules.Where(module => module.IsActive && module.IsImplemented && !TemplateNavigation.IsRetiredModule(module.Key) && !_enabledModules.Contains(module.Key, StringComparer.OrdinalIgnoreCase)))
                         {
                             <MudSelectItem Value="@option.Key">@option.Name</MudSelectItem>
@@ -51,11 +51,61 @@
                                Size="Size.Small"
                                Color="Color.Primary"
                                Class="mt-1"
-                               OnClick="AddModuleAsync"
-                               Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy)"
+                               OnClick="PreviewModuleAsync"
+                               Disabled="@(string.IsNullOrWhiteSpace(_newModuleKey) || _isBusy || _preview is not null)"
                                StartIcon="@Icons.Material.Filled.Add">Add</MudButton>
                 </div>
             </MudItem>
+
+            @if (_preview is { } preview)
+            {
+                <MudItem xs="12">
+                    <MudPaper Outlined="true"
+                              Elevation="0"
+                              Class="pa-4">
+                        <MudText Typo="Typo.subtitle2">Enable @ModuleName(_newModuleKey)?</MudText>
+                        @if (!preview.CanListRoles)
+                        {
+                            <MudAlert Dense="true"
+                                      Severity="Severity.Warning"
+                                      Class="mt-2">This workspace's roles can't be listed here because it isn't active or runs on another deployment. Its Tenant Administrator, and roles made from templates that use this module, will gain permissions.</MudAlert>
+                        }
+                        else if (preview.Roles.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2"
+                                     Class="mt-2">No role gains permissions.</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2"
+                                     Class="mt-2">Everyone with these roles gains the permissions listed:</MudText>
+                            <div style="max-height: 16rem; overflow-y: auto;">
+                                @foreach (var role in preview.Roles)
+                                {
+                                    <MudText Typo="Typo.body2"
+                                             Class="mt-2"><strong>@role.RoleName</strong></MudText>
+                                    <ul class="ml-6">
+                                        @foreach (var permission in role.Permissions)
+                                        {
+                                            <li><MudText Typo="Typo.body2">@permission</MudText></li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        }
+                        <div class="d-flex justify-end gap-2 mt-3">
+                            <CancelButton OnClick="@(() => _preview = null)"
+                                          Disabled="_isBusy" />
+                            <MudButton Variant="Variant.Filled"
+                                       Size="Size.Small"
+                                       Color="Color.Success"
+                                       OnClick="AddModuleAsync"
+                                       Disabled="_isBusy"
+                                       StartIcon="@Icons.Material.Filled.Check">Enable Module</MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            }
         </MudGrid>
     </DialogContent>
     <DialogActions>
@@ -68,6 +118,7 @@
     private List<string> _enabledModules = [];
     private string _newModuleKey = string.Empty;
     private bool _isBusy;
+    private ModuleAccessPreviewResponse? _preview;
 
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -81,6 +132,32 @@
         var response = await Api.SendAsync<IReadOnlyList<ModuleResponse>>(HttpMethod.Get, "api/v1/control-plane/modules");
         if (response.IsSuccess && response.Data is not null) _modules = response.Data;
         else Snackbar.Add(UserMessageSanitizer.Normalize(response.Message, "Could not load modules."), Severity.Warning);
+    }
+
+    private string ModuleName(string key)
+    {
+        return _modules.FirstOrDefault(option => option.Key.Equals(key, StringComparison.OrdinalIgnoreCase))?.Name ?? key;
+    }
+
+    /// <summary>Shows which roles gain permissions; the operator then confirms or cancels.</summary>
+    private async Task PreviewModuleAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newModuleKey))
+        {
+            return;
+        }
+
+        _isBusy = true;
+        var response = await TenantService.PreviewModuleAsync(ExistingTenant.Id, _newModuleKey.Trim());
+        _isBusy = false;
+
+        if (!response.IsSuccess || response.Data is null)
+        {
+            Snackbar.Add(UserMessageSanitizer.Normalize(response.Message, "Could not check which roles gain permissions. Try again."), Severity.Error);
+            return;
+        }
+
+        _preview = response.Data;
     }
 
     private async Task AddModuleAsync()
@@ -97,6 +174,7 @@
         _isBusy = true;
         var response = await TenantService.AddModuleAsync(ExistingTenant.Id, new AddTenantModuleRequest { ModuleKey = key });
         _isBusy = false;
+        _preview = null;
 
         if (!response.IsSuccess)
         {
@@ -104,7 +182,7 @@
             return;
         }
 
-        Snackbar.Add($"Module '{key}' added.", Severity.Success);
+        Snackbar.Add($"{ModuleName(key)} enabled.", Severity.Success);
         _newModuleKey = string.Empty;
         if (response.Data is not null)
         {

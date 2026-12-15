@@ -25,6 +25,29 @@ internal sealed class SaveCatalogueEntryHandler(IControlPlaneUnitOfWork unit, Ti
         if (all.Any(x => x.Id != command.Id && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase))) return AppResponses.Failure<CatalogueEntryResponse>("This catalogue key is already registered.");
         var permissions = (request.PermissionKeys ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim().ToLowerInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (permissions.Any(permission => !all.Any(x => x.Kind == ModuleCatalogueKind.Permission && x.Key == permission && x.IsActive && (string.Equals(x.ModuleKey, moduleKey, StringComparison.OrdinalIgnoreCase) || module.DependencyKeys.Contains(x.ModuleKey, StringComparer.OrdinalIgnoreCase))))) return AppResponses.Failure<CatalogueEntryResponse>("Select active permissions owned by this module or one of its dependencies.");
+
+        // A permission the template requires is never optional as well.
+        var optional = PermissionKeySet.Normalize(request.OptionalPermissionKeys).Except(permissions, StringComparer.Ordinal).ToArray();
+
+        if (optional.Length > 0 && kind != ModuleCatalogueKind.RoleTemplate)
+        {
+            return AppResponses.Failure<CatalogueEntryResponse>("Only role templates can have optional permissions.");
+        }
+
+        if (optional.Any(permission => permission.StartsWith("control_plane.", StringComparison.Ordinal)))
+        {
+            return AppResponses.Failure<CatalogueEntryResponse>("Platform permissions cannot be part of a role template.");
+        }
+
+        var active = all.Where(x => x.Kind == ModuleCatalogueKind.Permission && x.IsActive)
+            .Select(x => x.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!optional.All(active.Contains))
+        {
+            return AppResponses.Failure<CatalogueEntryResponse>("Select active permissions from the module catalogues as optional permissions.");
+        }
+
         if (kind == ModuleCatalogueKind.Page)
         {
             if (!string.IsNullOrWhiteSpace(request.Path) && (!request.Path.StartsWith('/') || request.Path.StartsWith("//", StringComparison.Ordinal) || request.Path.Contains('?', StringComparison.Ordinal))) return AppResponses.Failure<CatalogueEntryResponse>("Use an application page path without a query string.");
@@ -43,7 +66,7 @@ internal sealed class SaveCatalogueEntryHandler(IControlPlaneUnitOfWork unit, Ti
         var entry = existing ?? new ModuleCatalogueEntry { ModuleKey = moduleKey, Key = key, Kind = kind, Title = request.Title.Trim(), CreatedBy = command.ActorId };
         entry.Title = request.Title.Trim(); entry.Path = request.Path.Trim(); entry.ParentKey = string.IsNullOrWhiteSpace(request.ParentKey) ? null : request.ParentKey.Trim();
         entry.Icon = request.Icon; entry.Placement = request.Placement.Trim(); entry.DisplayOrder = request.DisplayOrder; entry.ShowInNavigation = request.ShowInNavigation;
-        entry.PermissionKeys = permissions; entry.RoleNames = (request.RoleNames ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        entry.PermissionKeys = permissions; entry.OptionalPermissionKeys = optional; entry.RoleNames = (request.RoleNames ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         entry.FeatureFlag = request.FeatureFlag; entry.IsActive = request.IsActive; if (existing is not null) entry.Version++;
         entry.UpdatedBy = command.ActorId; entry.UpdatedAt = timeProvider.GetUtcNow();
         if (existing is null) await unit.Catalogue.CreateAsync(entry, cancellationToken).ConfigureAwait(false);

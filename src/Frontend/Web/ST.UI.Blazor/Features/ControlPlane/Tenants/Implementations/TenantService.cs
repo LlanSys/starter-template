@@ -97,6 +97,16 @@ internal class TenantService(IBackendApiClient client) : ITenantService
             cancellationToken: cancellationToken);
     }
 
+    public async Task<AppResponse<ModuleAccessPreviewResponse>> PreviewModuleAsync(Guid id, string moduleKey, CancellationToken cancellationToken = default)
+    {
+        return await client.SendAsync<ModuleAccessPreviewResponse>(
+            HttpMethod.Get,
+            $"{BasePath}/{id}/modules/{Uri.EscapeDataString(moduleKey)}/access-preview",
+            requiresAuthentication: true,
+            unavailableMessage: "Unable to check which roles gain permissions.",
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<AppResponse<TenantResponse>> AddModuleAsync(Guid id, AddTenantModuleRequest request, CancellationToken cancellationToken = default)
     {
         return await client.SendAsync<TenantResponse>(

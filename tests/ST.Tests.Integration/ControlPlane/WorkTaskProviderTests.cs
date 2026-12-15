@@ -78,11 +78,8 @@ public abstract class WorkTaskProviderTests<TFixture>(TFixture fixture) : IClass
 
         foreach (var role in roleCases)
         {
-            tenant.TenantId = role.TenantId;
-            iam.Roles.Add(role);
-            await iam.SaveChangesAsync();
+            await EarlierRoles.InsertAsync(iam, role);
         }
-        tenant.TenantId = Tenant.PlatformTenantId;
         await iam.Database.MigrateAsync();
         var roleIds = roleCases.Select(role => role.Id).ToArray();
         var upgraded = await iam.RoleClaims.Where(claim => roleIds.Contains(claim.RoleId) && claim.ClaimType == "permission" && claim.ClaimValue == "tasks.assign")
@@ -294,6 +291,11 @@ public abstract class WorkTaskProviderTests<TFixture>(TFixture fixture) : IClass
         public Task<EffectiveModuleAccess> GetAsync(CancellationToken cancellationToken = default)
         {
             return Task.FromResult(new EffectiveModuleAccess { Modules = new HashSet<string> { "core", "iam" }, Catalogue = [], EnabledFlags = new HashSet<string>() });
+        }
+
+        public Task<EffectiveModuleAccess> PreviewAsync(string moduleKey, CancellationToken cancellationToken = default)
+        {
+            return GetAsync(cancellationToken);
         }
     }
 }

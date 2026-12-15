@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ST.Tests.Integration" />
+    <InternalsVisibleTo Include="ST.Tests.Unit" />
   </ItemGroup>
 
 </Project>

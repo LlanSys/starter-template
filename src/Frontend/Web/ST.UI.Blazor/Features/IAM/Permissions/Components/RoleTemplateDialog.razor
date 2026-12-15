@@ -26,12 +26,23 @@
         @if (Selected is { } selected)
         {
             <MudText Typo="Typo.subtitle2">Permissions</MudText>
-            <MudChipSet T="string">@foreach (var permission in selected.PermissionKeys)
+            <MudChipSet T="string">@foreach (var permission in selected.PermissionKeys.Concat(selected.OptionalPermissionKeys.Where(_available.Contains)))
                 {
                     <MudChip Size="Size.Small"
                              Variant="Variant.Text">@permission</MudChip>
                 }
             </MudChipSet>
+            @if (selected.OptionalPermissionKeys.Any(key => !_available.Contains(key)))
+            {
+                <MudText Typo="Typo.subtitle2"
+                         Class="mt-3">Added later, when their module is enabled</MudText>
+                <MudChipSet T="string">@foreach (var permission in selected.OptionalPermissionKeys.Where(key => !_available.Contains(key)))
+                    {
+                        <MudChip Size="Size.Small"
+                                 Variant="Variant.Outlined">@permission</MudChip>
+                    }
+                </MudChipSet>
+            }
         }
     </DialogContent>
     <DialogActions>
@@ -45,11 +56,18 @@
 @code {
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
     private IReadOnlyList<CatalogueEntryResponse> _templates = [];
+    private HashSet<string> _available = [];
     private string _key = "", _name = "";
     private string? _message;
     private bool _busy;
     private CatalogueEntryResponse? Selected => _templates.FirstOrDefault(x => x.Key == _key);
-    protected override async Task OnInitializedAsync() { var response = await Api.SendAsync<IReadOnlyList<CatalogueEntryResponse>>(HttpMethod.Get, "api/v1/modules/available"); _templates = response.Data?.Where(x => x.Kind == "RoleTemplate").ToArray() ?? []; }
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await Api.SendAsync<IReadOnlyList<CatalogueEntryResponse>>(HttpMethod.Get, "api/v1/modules/available");
+        var entries = response.Data ?? [];
+        _templates = entries.Where(x => x.Kind == "RoleTemplate").ToArray();
+        _available = entries.Where(x => x.Kind == "Permission").Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
     private void SelectTemplate(string key) { _key = key; _name = Selected?.Title ?? ""; }
     private async Task ApplyAsync()
     {

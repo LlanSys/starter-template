@@ -34,7 +34,7 @@ namespace ST.Tests.Integration.ControlPlane;
 /// A module enabled after workspace setup can be used and delegated by the workspace administrator at once.
 /// StarterTemplate deploys one non-essential module with permissions (Payments); products add their own.
 /// </summary>
-public sealed class ModuleRolloutTests(StarterTemplateWebApplicationFactory factory)
+public sealed partial class ModuleRolloutTests(StarterTemplateWebApplicationFactory factory)
 {
     // Module definition keys as seeded; catalogue entries use the lower-case form.
     private const string Payments = "payments";
@@ -384,6 +384,11 @@ public sealed class ModuleRolloutTests(StarterTemplateWebApplicationFactory fact
     private sealed class FailingAccess : IWorkspaceAdministratorAccess
     {
         public Task GrantAvailableAsync(Guid tenantId, CancellationToken cancellationToken)
+        {
+            throw new InvalidOperationException("Simulated IAM failure.");
+        }
+
+        public Task<ModuleAccessPreviewResponse> PreviewAsync(Guid tenantId, string moduleKey, CancellationToken cancellationToken)
         {
             throw new InvalidOperationException("Simulated IAM failure.");
         }

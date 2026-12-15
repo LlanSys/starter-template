@@ -46,5 +46,26 @@ public sealed class EffectiveModuleAccess
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
+    /// <summary>The template a role was made from, whether or not the workspace can apply it now.</summary>
+    public ModuleCatalogueEntry? RoleTemplate(string? templateKey)
+    {
+        return string.IsNullOrEmpty(templateKey)
+            ? null
+            : Catalogue.FirstOrDefault(entry => entry.Kind == ModuleCatalogueKind.RoleTemplate
+                && string.Equals(entry.Key, templateKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// True for a permission that grants nothing now and that the role's template lists as optional. A role may keep
+    /// such a permission; any other unavailable permission makes the role unassignable.
+    /// </summary>
+    public bool IsDormantOptional(string? templateKey, string key)
+    {
+        return !key.StartsWith("control_plane.", StringComparison.OrdinalIgnoreCase)
+            && PermissionRegistered(key)
+            && !PermissionAvailable(key)
+            && RoleTemplate(templateKey)?.OptionalPermissionKeys.Contains(key, StringComparer.OrdinalIgnoreCase) == true;
+    }
+
     public IReadOnlyList<ModuleCatalogueEntry> AvailablePages => Catalogue.Where(x => x.Kind == ModuleCatalogueKind.Page && EntryAvailable(x)).ToArray();
 }

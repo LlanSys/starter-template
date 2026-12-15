@@ -17,6 +17,7 @@ public interface ITenantService
     Task<AppResponse<TenantResponse>> ActivateAsync(Guid id, CancellationToken cancellationToken = default);
     Task<AppResponse<TenantResponse>> ApproveAsync(Guid id, ApproveTenantRequest request, CancellationToken cancellationToken = default);
     Task<AppResponse<TenantResponse>> RetryProvisioningAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<AppResponse<ModuleAccessPreviewResponse>> PreviewModuleAsync(Guid id, string moduleKey, CancellationToken cancellationToken = default);
     Task<AppResponse<TenantResponse>> AddModuleAsync(Guid id, AddTenantModuleRequest request, CancellationToken cancellationToken = default);
     Task<AppResponse<TenantResponse>> RemoveModuleAsync(Guid id, string moduleKey, CancellationToken cancellationToken = default);
 }

@@ -126,6 +126,15 @@
                                               @bind-Values="_form.PermissionKeys" />
                         </MudItem>
                     }
+                    @if (_form.Kind == "RoleTemplate")
+                    {
+                        <MudItem xs="12">
+                            <MenuAccessPicker Label="Optional permissions"
+                                              Options="@OptionalPermissionOptions"
+                                              @bind-Values="_form.OptionalPermissionKeys" />
+                            <MudText Typo="Typo.caption">From any module. They work only while their module is enabled.</MudText>
+                        </MudItem>
+                    }
                     @if (_form.Kind == "Page")
                     {
                         <MudItem xs="12">
@@ -310,7 +319,7 @@
     private IReadOnlyList<CatalogueEntryResponse> _entries = [], _available = [];
     private IReadOnlyList<ModuleFlagResponse> _flags = [];
     private IReadOnlyList<TenantResponse> _tenants = [];
-    private IReadOnlyList<string> _dependencies = [];
+    private IReadOnlyList<string> _dependencies = [], _allPermissions = [];
     private string _loaded = "", _search = "", _flagKey = "", _flagName = "";
     private Guid _flagTenant;
     private bool _flagEnabled, _busy;
@@ -320,6 +329,7 @@
     private string TabTitle => _tab switch { 0 => "Pages", 1 => "Navigation defaults", 2 => "Permissions", _ => "Role templates" };
     private IEnumerable<CatalogueEntryResponse> AllEntries => _entries.Concat(_available).DistinctBy(x => x.Key);
     private IReadOnlyList<string> PermissionOptions => AllEntries.Where(x => x.Kind == "Permission" && x.IsActive).Select(x => x.Key).ToArray();
+    private IReadOnlyList<string> OptionalPermissionOptions => _allPermissions.Except(_form?.PermissionKeys ?? [], StringComparer.OrdinalIgnoreCase).ToArray();
     private IReadOnlyList<string> RoleOptions => AllEntries.Where(x => x.Kind == "RoleTemplate" && x.IsActive).Select(x => x.Title).ToArray();
     private IReadOnlyList<string> DependencyOptions => _modules.Where(x => !x.Key.Equals(ModuleKey, StringComparison.OrdinalIgnoreCase) && !x.IsRetired).Select(x => x.Name).ToArray();
     private IEnumerable<CatalogueEntryResponse> Entries => _entries.Where(x => !TemplateNavigation.IsRetired(x.Path)).Where(x => x.Kind == (_tab < 2 ? "Page" : _tab == 2 ? "Permission" : "RoleTemplate") && (_tab != 1 || x.ShowInNavigation) && (string.IsNullOrWhiteSpace(_search) || x.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) || x.Key.Contains(_search, StringComparison.OrdinalIgnoreCase)));
@@ -337,13 +347,59 @@
             _dependencies = _modules.Where(x => _module?.DependencyKeys.Contains(x.Key, StringComparer.OrdinalIgnoreCase) == true).Select(x => x.Name).ToArray();
         } finally { _busy = false; }
     }
-    private void NewEntry() => _form = new EntryForm { Kind = _tab < 2 ? "Page" : _tab == 2 ? "Permission" : "RoleTemplate" };
-    private void EditEntry(CatalogueEntryResponse entry) => _form = new EntryForm { Id = entry.Id, Key = entry.Key, Kind = entry.Kind, Title = entry.Title, Path = entry.Path, ParentKey = entry.ParentKey, Icon = entry.Icon, Placement = entry.Placement, DisplayOrder = entry.DisplayOrder, ShowInNavigation = entry.ShowInNavigation, PermissionKeys = entry.PermissionKeys, RoleNames = entry.RoleNames, FeatureFlag = entry.FeatureFlag, IsActive = entry.IsActive, Version = entry.Version };
+    private async Task NewEntry()
+    {
+        var kind = _tab < 2 ? "Page" : _tab == 2 ? "Permission" : "RoleTemplate";
+        await LoadAllPermissionsAsync(kind);
+        _form = new EntryForm { Kind = kind };
+    }
+
+    /// <summary>Optional permissions may come from any module, so a role template form needs every module's catalogue.</summary>
+    private async Task LoadAllPermissionsAsync(string kind)
+    {
+        if (kind != "RoleTemplate")
+        {
+            return;
+        }
+
+        _busy = true;
+
+        try
+        {
+            var keys = new List<string>();
+
+            foreach (var module in _modules.Where(x => !x.IsRetired))
+            {
+                var response = await Api.SendAsync<IReadOnlyList<CatalogueEntryResponse>>(HttpMethod.Get, $"api/v1/control-plane/modules/{module.Key}/catalogue");
+
+                if (!response.IsSuccess || response.Data is null)
+                {
+                    _message = UserMessageSanitizer.Normalize(response.Message, "Could not load every module's permissions.");
+                    continue;
+                }
+
+                keys.AddRange(response.Data.Where(x => x.Kind == "Permission" && x.IsActive).Select(x => x.Key));
+            }
+
+            _allPermissions = keys.Order(StringComparer.Ordinal).ToArray();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task EditEntry(CatalogueEntryResponse entry)
+    {
+        await LoadAllPermissionsAsync(entry.Kind);
+        _form = new EntryForm { Id = entry.Id, Key = entry.Key, Kind = entry.Kind, Title = entry.Title, Path = entry.Path, ParentKey = entry.ParentKey, Icon = entry.Icon, Placement = entry.Placement, DisplayOrder = entry.DisplayOrder, ShowInNavigation = entry.ShowInNavigation, PermissionKeys = entry.PermissionKeys, OptionalPermissionKeys = entry.OptionalPermissionKeys, RoleNames = entry.RoleNames, FeatureFlag = entry.FeatureFlag, IsActive = entry.IsActive, Version = entry.Version };
+    }
+
     private async Task SaveEntryAsync()
     {
         if(_busy || _form is null) return; _busy = true;
         try {
-            var x = _form; var request = new SaveCatalogueEntryRequest(x.Key, x.Kind, x.Title, x.Path, x.ParentKey, x.Icon, x.Placement, x.DisplayOrder, x.ShowInNavigation, x.PermissionKeys.ToArray(), x.RoleNames.ToArray(), x.FeatureFlag, x.IsActive, x.Version);
+            var x = _form; var request = new SaveCatalogueEntryRequest(x.Key, x.Kind, x.Title, x.Path, x.ParentKey, x.Icon, x.Placement, x.DisplayOrder, x.ShowInNavigation, x.PermissionKeys.ToArray(), x.RoleNames.ToArray(), x.FeatureFlag, x.IsActive, x.Version, x.OptionalPermissionKeys.ToArray());
             var response = await Api.SendAsync<CatalogueEntryResponse>(x.Id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/v1/control-plane/modules/{ModuleKey}/catalogue" + (x.Id.HasValue ? $"/{x.Id}" : ""), request);
             _message = response.IsSuccess ? "Catalogue saved." : UserMessageSanitizer.Normalize(response.Message, "Could not save catalogue entry."); if(response.IsSuccess) _form = null;
         } finally { _busy = false; }
@@ -366,7 +422,7 @@
     {
         public Guid? Id { get; set; } public string Key { get; set; } = ""; public string Kind { get; set; } = "Page"; public string Title { get; set; } = "";
         public string Path { get; set; } = ""; public string? ParentKey { get; set; } public string Icon { get; set; } = "Menu"; public string Placement { get; set; } = "Sidebar";
-        public int DisplayOrder { get; set; } public bool ShowInNavigation { get; set; } = true; public IReadOnlyList<string> PermissionKeys { get; set; } = []; public IReadOnlyList<string> RoleNames { get; set; } = [];
+        public int DisplayOrder { get; set; } public bool ShowInNavigation { get; set; } = true; public IReadOnlyList<string> PermissionKeys { get; set; } = []; public IReadOnlyList<string> OptionalPermissionKeys { get; set; } = []; public IReadOnlyList<string> RoleNames { get; set; } = [];
         public string? FeatureFlag { get; set; } public bool IsActive { get; set; } = true; public int? Version { get; set; }
     }
 }

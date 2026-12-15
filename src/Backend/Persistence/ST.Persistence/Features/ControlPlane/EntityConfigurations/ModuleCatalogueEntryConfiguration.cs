@@ -13,6 +13,7 @@ internal sealed class ModuleCatalogueEntryConfiguration : IEntityTypeConfigurati
         b.Property(x => x.ParentKey).HasMaxLength(160); b.Property(x => x.Icon).HasMaxLength(80);
         b.Property(x => x.Placement).HasMaxLength(40); b.Property(x => x.FeatureFlag).HasMaxLength(120);
         b.PrimitiveCollection(x => x.PermissionKeys).IsRequired(); b.PrimitiveCollection(x => x.RoleNames).IsRequired();
+        b.PrimitiveCollection(x => x.OptionalPermissionKeys).IsRequired();
         b.Property(x => x.CreatedBy).HasMaxLength(128); b.Property(x => x.UpdatedBy).HasMaxLength(128);
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasData(ModuleCatalogueSeed.Entries);
