@@ -5,14 +5,9 @@ using System.Text;
 namespace ST.Application.Contracts.Interfaces.Common;
 
 /// <summary>
-/// Marks a MediatR command as one that should invalidate cache entries after it executes.
-/// The <see cref="CacheInvalidationBehavior{TRequest,TResponse}"/> pipeline runs AFTER
-/// the handler succeeds and performs two types of invalidation:
-///
-///   1. Direct key deletion   — removes individual entity entries by exact key.
-///   2. Version token bump    — increments the version sentinel for a cache group,
-///                              instantly orphaning every versioned list/search entry
-///                              in that group without iterating or pattern-matching.
+/// Marks a MediatR command that changes data a cached query reads.
+/// After the command succeeds, <see cref="CacheInvalidationBehavior{TRequest,TResponse}"/> publishes a new
+/// generation for every declared key within the current tenant, which retires the entries built on it.
 ///
 /// Implement this on write commands: Create*, Update*, Delete*, Approve*, etc.
 /// For read queries, implement <see cref="ICachableRequest"/> instead.
@@ -20,17 +15,15 @@ namespace ST.Application.Contracts.Interfaces.Common;
 public interface ICacheInvalidatorRequest
 {
     /// <summary>
-    /// Exact cache keys to delete immediately after the command succeeds.
-    /// Use for entity-level entries whose key is known at command time.
+    /// Entity keys, for non-versioned queries of the same group and discriminator.
     /// Example: CacheKeys.Entity("iam-admin-users", command.UserId)
     /// </summary>
     IReadOnlyList<string> DirectInvalidationKeys => [];
 
     /// <summary>
-    /// Version sentinel keys to bump after the command succeeds.
-    /// Each bump orphans ALL versioned list/search entries for the corresponding group and user scope.
-    /// Example: CacheKeys.GroupVersion("customers", command.UserId)
-    ///          CacheKeys.GroupVersion("customers")        ← global scope
+    /// Group keys. <c>CacheKeys.GroupVersion("customers")</c> retires every entry of the group in the tenant.
+    /// <c>CacheKeys.GroupVersion("customers", userId)</c> retires only entries of queries whose
+    /// <see cref="ICachableRequest.CacheUserId"/> is that user; shared entries are kept.
     /// </summary>
     IReadOnlyList<string> GroupVersionKeysToInvalidate => [];
 }

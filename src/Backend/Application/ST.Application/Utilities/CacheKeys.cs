@@ -1,4 +1,4 @@
-
+using ST.Application.Contracts.Interfaces.Common;
 using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
@@ -10,12 +10,11 @@ namespace ST.Application.Utilities;
 /// <summary>
 /// Single source of truth for every cache key pattern in the application.
 ///
-/// Key anatomy:
-///   Entity (non-versioned):  "{group}:entity:{discriminator}"
-///   List   (versioned):      "{group}:list:{scope}:{versionToken}:{discriminator}"
-///   Version sentinel:        "{group}:version:{scope}"
+/// Logical keys, used by queries and commands:
+///   Group:   "{group}:version:global" or "{group}:version:{userId}"
+///   Entity:  "{group}:entity:{id}"
 ///
-/// Where {scope} is either the userId or the literal "global".
+/// The pipeline behaviors prefix them with the tenant and keep a generation per logical key.
 ///
 /// Rules:
 ///   - Only this class builds keys. Behaviors and queries call helpers here.
@@ -24,11 +23,34 @@ namespace ST.Application.Utilities;
 /// </summary>
 public static class CacheKeys
 {
-    // Retire query results produced before execution-context-safe cache factories were shipped.
-    public static string Request(string key)
+    internal static readonly TimeSpan GenerationLifetime = TimeSpan.FromHours(24);
+
+    /// <summary>Shared-store key holding the current generation of a tenant's logical group or entity key.</summary>
+    internal static string RequestGeneration(Guid tenantId, string logicalKey)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        return "request-v2:" + key;
+        ArgumentException.ThrowIfNullOrWhiteSpace(logicalKey);
+        return $"request-v3:{tenantId:N}:generation:{logicalKey}";
+    }
+
+    /// <summary>
+    /// Key of a cached query result. Everything that may distinguish one result from another is hashed,
+    /// so no two request types, users, filters or generations can share an entry.
+    /// </summary>
+    internal static string RequestEntry(Guid tenantId, ICachableRequest request, string groupGeneration, string? userGeneration, string? entityGeneration)
+    {
+        var scope = new
+        {
+            Group = NormalizeRequired(request.CacheGroup, nameof(request.CacheGroup)),
+            RequestType = request.GetType().FullName,
+            request.CacheUserId,
+            request.IsVersioned,
+            request.Discriminator,
+            GroupGeneration = groupGeneration,
+            UserGeneration = userGeneration,
+            EntityGeneration = entityGeneration
+        };
+
+        return $"request-v3:{tenantId:N}:data:{Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(scope)))}";
     }
 
     // ── Public key builders ────────────────────────────────────────────────────
@@ -110,21 +132,6 @@ public static class CacheKeys
     {
         return $"pwdreset:ratelimit:{NormalizeRequired(userId, nameof(userId))}";
     }
-
-    /// <summary>
-    /// Assembles the full versioned list key.
-    /// Called by <see cref="Behaviours.CachingBehavior{TRequest,TResponse}"/>
-    /// after it has resolved the version token — not by queries directly.
-    /// </summary>
-    internal static string VersionedList(
-        string group,
-        string scope,
-        string versionToken,
-        string discriminator)
-    {
-        return $"{NormalizeRequired(group, nameof(group))}:list:{NormalizeRequired(scope, nameof(scope))}:{NormalizeRequired(versionToken, nameof(versionToken))}:{NormalizeRequired(discriminator, nameof(discriminator))}";
-    }
-
 
     // ── Discriminator helpers ──────────────────────────────────────────────────
 

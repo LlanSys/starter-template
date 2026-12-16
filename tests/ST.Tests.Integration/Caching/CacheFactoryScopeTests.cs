@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -108,6 +109,6 @@ public sealed class CacheFactoryScopeTests
 
     private static HybridCacheService Cache(IServiceProvider services)
     {
-        return new HybridCacheService(services.GetRequiredService<HybridCache>(), NullLogger<HybridCacheService>.Instance, TimeProvider.System);
+        return new HybridCacheService(services.GetRequiredService<HybridCache>(), services.GetRequiredService<IDistributedCache>(), NullLogger<HybridCacheService>.Instance, TimeProvider.System);
     }
 }
