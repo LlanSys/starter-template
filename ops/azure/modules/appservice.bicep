@@ -126,6 +126,15 @@ resource apiApp 'Microsoft.Web/sites@2022-09-01' = {
           name: 'AllowedOrigins__0'
           value: 'https://${uiAppName}.azurewebsites.net'
         }
+        // Passkeys belong to the web app's host. Behind a custom domain, set both to that domain before anyone registers one.
+        {
+          name: 'Passkeys__ServerDomain'
+          value: '${uiAppName}.azurewebsites.net'
+        }
+        {
+          name: 'Passkeys__Origins__0'
+          value: 'https://${uiAppName}.azurewebsites.net'
+        }
         {
           name: 'Messaging__Transport'
           value: 'AzureServiceBus'

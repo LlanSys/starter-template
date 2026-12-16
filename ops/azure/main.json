@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.45.15.27210",
-      "templateHash": "15554800770346164780"
+      "templateHash": "12612296462601540443"
     }
   },
   "parameters": {
@@ -895,7 +895,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "2052354958178917275"
+              "templateHash": "14629231637223791598"
             }
           },
           "parameters": {
@@ -1056,7 +1056,7 @@
                     {
                       "name": "api",
                       "image": "mcr.microsoft.com/dotnet/samples:aspnetapp",
-                      "env": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint'))), variables('otlpHeadersEnv'), variables('kycScannerEnv'))]",
+                      "env": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Passkeys__ServerDomain', 'value', format('{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Passkeys__Origins__0', 'value', format('https://{0}.{1}', parameters('uiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', parameters('environmentName')), '2023-05-01').defaultDomain)), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint'))), variables('otlpHeadersEnv'), variables('kycScannerEnv'))]",
                       "resources": {
                         "cpu": "[json('0.5')]",
                         "memory": "1.0Gi"
@@ -1206,7 +1206,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.45.15.27210",
-              "templateHash": "18321012921513966770"
+              "templateHash": "12307450883703074460"
             }
           },
           "parameters": {
@@ -1331,7 +1331,7 @@
                 "siteConfig": {
                   "linuxFxVersion": "DOTNETCORE|10.0",
                   "alwaysOn": true,
-                  "appSettings": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.azurewebsites.net', parameters('uiAppName'))), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint')), createObject('name', 'Observability__Otlp__Headers', 'value', parameters('otlpHeaders'))), variables('kycScannerSettings'))]"
+                  "appSettings": "[concat(createArray(createObject('name', 'DatabaseSettings__Provider', 'value', parameters('databaseProvider')), createObject('name', 'KeyVault__Uri', 'value', parameters('keyVaultUri')), createObject('name', 'ProfileImageStorage__AzureBlob__ContainerUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/profile-images', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'ProfileImageStorage__Provider', 'value', 'AzureBlob'), createObject('name', 'DataProtection__BlobKeyUri', 'value', if(empty(parameters('storageAccountName')), '', format('https://{0}.blob.{1}/dataprotection-keys/keyring.xml', parameters('storageAccountName'), environment().suffixes.storage))), createObject('name', 'DataProtection__KeyEncryptionMode', 'value', 'KeyVault'), createObject('name', 'DataProtection__KeyVaultKeyIdentifier', 'value', parameters('dataProtectionKeyIdentifier')), createObject('name', 'CacheSettings__Provider', 'value', 'Auto'), createObject('name', 'AllowedOrigins__0', 'value', format('https://{0}.azurewebsites.net', parameters('uiAppName'))), createObject('name', 'Passkeys__ServerDomain', 'value', format('{0}.azurewebsites.net', parameters('uiAppName'))), createObject('name', 'Passkeys__Origins__0', 'value', format('https://{0}.azurewebsites.net', parameters('uiAppName'))), createObject('name', 'Messaging__Transport', 'value', 'AzureServiceBus'), createObject('name', 'Observability__Otlp__Endpoint', 'value', parameters('otlpEndpoint')), createObject('name', 'Observability__Otlp__Headers', 'value', parameters('otlpHeaders'))), variables('kycScannerSettings'))]"
                 }
               },
               "dependsOn": [

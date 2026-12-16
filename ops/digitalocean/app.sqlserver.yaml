@@ -61,6 +61,11 @@ services:
       - key: JwtSettings__SecretKey
         type: SECRET
         value: REPLACE_WITH_SECURE_RANDOM_STRING
+      # The web app's host name and HTTPS origin. The API does not start until both are set.
+      - key: Passkeys__ServerDomain
+        value: REPLACE_WITH_BLAZOR_DOMAIN
+      - key: Passkeys__Origins__0
+        value: https://REPLACE_WITH_BLAZOR_DOMAIN
       - key: DataProtection__UseExternalKeyStore
         value: "true"
       - key: DataProtection__RedisKeyRingConnectionString
