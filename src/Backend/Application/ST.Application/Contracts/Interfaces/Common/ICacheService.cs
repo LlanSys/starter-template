@@ -17,6 +17,14 @@ namespace ST.Application.Contracts.Interfaces.Common;
 /// </summary>
 public interface ICacheService
 {
+    // ── Generations ───────────────────────────────────────────────────────────
+
+    /// <summary>Reads a cache generation from the shared store, never from a process-local tier.</summary>
+    Task<string?> GetGenerationAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Publishes a new cache generation to the shared store.</summary>
+    Task SetGenerationAsync(string key, string generation, TimeSpan expiration, CancellationToken cancellationToken);
+
     // ── Write ─────────────────────────────────────────────────────────────────
     Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default);
 

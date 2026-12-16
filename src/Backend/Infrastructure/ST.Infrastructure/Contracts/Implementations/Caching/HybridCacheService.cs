@@ -1,5 +1,7 @@
 using ST.Application.Contracts.Interfaces.Common;
 using ST.Infrastructure.Logging;
+using ST.SharedKernel.Dtos.Common;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Trace;
@@ -11,9 +13,24 @@ using System.Text;
 
 namespace ST.Infrastructure.Contracts.Implementations.Caching;
 
-internal sealed class HybridCacheService(HybridCache cache, ILogger<HybridCacheService> logger, TimeProvider timeProvider) : ICacheService
+internal sealed class HybridCacheService(HybridCache cache, IDistributedCache distributedCache, ILogger<HybridCacheService> logger, TimeProvider timeProvider) : ICacheService
 {
     private static readonly ActivitySource CacheActivity = new("ST.Cache");
+
+    // Generations skip HybridCache's local tier: every replica must see the latest one.
+    public Task<string?> GetGenerationAsync(string key, CancellationToken cancellationToken)
+    {
+        return distributedCache.GetStringAsync(key, cancellationToken);
+    }
+
+    public Task SetGenerationAsync(string key, string generation, TimeSpan expiration, CancellationToken cancellationToken)
+    {
+        return distributedCache.SetStringAsync(
+            key,
+            generation,
+            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = expiration },
+            cancellationToken);
+    }
 
     public async Task<T> GetOrCreateAsync<T>(
         string key,
@@ -69,7 +86,8 @@ internal sealed class HybridCacheService(HybridCache cache, ILogger<HybridCacheS
                                 using var copy = executionContext.CreateCopy();
                                 ExecutionContext.Run(copy, _ => pending = factory(ct), null);
                             }
-                            return await pending!.ConfigureAwait(false);
+                            var value = await pending!.ConfigureAwait(false);
+                            return value is IAppResponse { IsSuccess: false } ? throw new UncacheableResponse<T>(value) : value;
                         },
                         options,
                         // Caller cancellation still reaches its factory's I/O. It must not detach
@@ -89,6 +107,11 @@ internal sealed class HybridCacheService(HybridCache cache, ILogger<HybridCacheS
             activity?.SetTag("cache.latency.ms", elapsedMs);
 
             return result;
+        }
+        catch (UncacheableResponse<T> skipped)
+        {
+            ct.ThrowIfCancellationRequested();
+            return skipped.Response;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -141,11 +164,6 @@ internal sealed class HybridCacheService(HybridCache cache, ILogger<HybridCacheS
         {
             var flags = HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite;
 
-            if (key.Contains(":version:", StringComparison.Ordinal))
-            {
-                // Every replica must observe the current mutation epoch from the shared store.
-                flags |= HybridCacheEntryFlags.DisableLocalCacheRead;
-            }
             return await cache.GetOrCreateAsync<T?>(
                 key,
                 static _ => ValueTask.FromResult(default(T)),
@@ -188,5 +206,11 @@ internal sealed class HybridCacheService(HybridCache cache, ILogger<HybridCacheS
     public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
     {
         throw new NotSupportedException("Use version tokens instead.");
+    }
+
+    // The HybridCache factory must complete unsuccessfully so a failed outcome is written to neither tier.
+    private sealed class UncacheableResponse<T>(T response) : Exception
+    {
+        public T Response { get; } = response;
     }
 }
