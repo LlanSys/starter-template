@@ -4,6 +4,7 @@ using NSubstitute;
 using Quartz;
 using ST.Infrastructure.Jobs;
 using ST.Infrastructure.Configuration;
+using ST.Infrastructure.Contracts.Implementations.Common;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Tenants.Contracts.Repositories;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
@@ -24,13 +25,13 @@ public sealed class MediatorSerializedJobTests
         AsyncScopeProbe? probe = null;
         var services = new ServiceCollection();
         var tenantId = Guid.CreateVersion7();
-        var tenantOverride = Substitute.For<IWorkspaceTenantOverride>();
+        var execution = new BackgroundExecutionContext();
         var plane = Substitute.For<IControlPlaneUnitOfWork>();
         var tenants = Substitute.For<ITenantRepository>();
         plane.Tenants.Returns(tenants);
         tenants.AnyAsync(Arg.Any<Expression<Func<Tenant, bool>>>(), Arg.Any<CancellationToken>()).Returns(true);
         services.AddSingleton(plane);
-        services.AddSingleton(tenantOverride);
+        services.AddScoped(_ => execution);
         services.AddScoped<AsyncScopeProbe>();
         services.AddScoped<ISender>(provider =>
         {
@@ -68,7 +69,8 @@ public sealed class MediatorSerializedJobTests
             cancellation.Token);
         Assert.NotNull(probe);
         Assert.True(probe.Disposed);
-        Assert.Equal(tenantId, tenantOverride.TenantId);
+        Assert.Equal(tenantId, execution.TenantId);
+        Assert.Equal(ICurrentActorProvider.SystemActor, execution.ActorId);
     }
 
     [Fact]

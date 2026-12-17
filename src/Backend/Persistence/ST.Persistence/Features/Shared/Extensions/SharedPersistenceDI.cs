@@ -94,6 +94,7 @@ public static class SharedPersistenceDI
         services.AddScoped<IPaymentRecordRepository, SharedPaymentRecordRepository>();
         services.AddScoped<IOrgSettingRepository, OrgSettingRepository>();
         services.AddScoped<ISharedUnitOfWork, SharedUnitOfWork>();
+        services.TryAddSingleton<ST.Domain.Shared.Contracts.Common.IWriteConflicts, ST.Persistence.Common.DatabaseWriteConflicts>();
 
         return services;
     }

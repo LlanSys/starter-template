@@ -9,12 +9,14 @@ namespace ST.Infrastructure.Contracts.Implementations.Common;
 
 internal sealed class CurrentTenantProvider(
     IHttpContextAccessor httpContextAccessor,
-    IOptions<OrgSettings> options, WorkspaceTenantOverride? workspace = null) : ICurrentTenantProvider
+    IOptions<OrgSettings> options, WorkspaceTenantOverride? workspace = null,
+    BackgroundExecutionContext? background = null) : ICurrentTenantProvider
 {
     public Guid TenantId
     {
         get
         {
+            if (background?.TenantId is Guid backgroundTenant) return backgroundTenant;
             if (workspace?.TenantId is Guid scopedTenant) return scopedTenant;
             var settings = options.Value;
             var user = httpContextAccessor.HttpContext?.User;

@@ -13,4 +13,4 @@ internal sealed record AppUserCreatedIntegrationEvent(
     string UserName,
     string FullName,
     string Email,
-    DateTimeOffset OccurredAt) : IIntegrationEvent;
+    DateTimeOffset OccurredAt) : ITenantIntegrationEvent;

@@ -506,6 +506,7 @@ internal static partial class DependencyInjection
 
                         cfg.ConfigureEndpoints(context);
                         cfg.UseMessageScope(context);
+                        cfg.UseConsumeFilter(typeof(TenantConsumeFilter<>), context);
                         cfg.UseConsumeFilter(typeof(LoggingConsumeFilter<>), context);
                         cfg.ConnectConsumerConfigurationObserver(new ConsumerLoggingObserver());
                     });
@@ -532,6 +533,7 @@ internal static partial class DependencyInjection
 
                         cfg.ConfigureEndpoints(context);
                         cfg.UseMessageScope(context);
+                        cfg.UseConsumeFilter(typeof(TenantConsumeFilter<>), context);
                         cfg.UseConsumeFilter(typeof(LoggingConsumeFilter<>), context);
                         cfg.ConnectConsumerConfigurationObserver(new ConsumerLoggingObserver());
                     });
@@ -544,6 +546,9 @@ internal static partial class DependencyInjection
                         "Supported values: RabbitMq, AzureServiceBus.");
             }
         });
+
+        // Deliver each workspace's outbox as that workspace, not only the host's default one.
+        services.RouteEntityFrameworkOutboxDeliveryByTenant();
 
         return services;
     }

@@ -13,6 +13,8 @@ public static class ErrorCodes
     public const string DependencyUnavailable = "DEPENDENCY_UNAVAILABLE";
     public const string Unexpected = "UNEXPECTED_ERROR";
     public const string NotFound = "NOT_FOUND";
+    /// <summary>The request lost a race: another change to the same record or a unique value was saved first.</summary>
+    public const string Conflict = "CONFLICT";
     /// <summary>The approver is one of the people who prepared or earlier approved the same item (maker-checker).</summary>
     public const string ApprovalNotIndependent = "APPROVAL_NOT_INDEPENDENT";
     /// <summary>The approver is not an active person who can sign off (see <c>IActiveHumanAccount</c>).</summary>

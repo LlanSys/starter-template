@@ -1,8 +1,3 @@
-// <db:PostgreSql>
-using System.Buffers.Binary;
-using System.Security.Cryptography;
-using System.Text;
-// </db:PostgreSql>
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 // <db:SqlServer>
@@ -17,6 +12,7 @@ using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.Domain.Features.IAM.Users.Enums;
 using ST.Domain.Shared;
+using ST.Persistence.Common;
 using ST.Persistence.Features.IAM.DataContext;
 
 namespace ST.Persistence.Features.IAM.Users.Stores;
@@ -134,34 +130,12 @@ public sealed class TenantUserStore(
         return await context.Database.CreateExecutionStrategy().ExecuteAsync(WriteAsync).ConfigureAwait(false);
     }
 
-    private async Task LockTenantAsync(Guid tenantId, CancellationToken cancellationToken)
+    private Task LockTenantAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        var resource = $"{ProductIdentity.Prefix}:IAM:AccountAdmission:{tenantId:N}";
-
-        // <db:SqlServer>
-        if (context.Database.IsSqlServer())
-        {
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
-                DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode=N'Exclusive',
-                    @LockOwner=N'Transaction', @LockTimeout=15000;
-                IF @result < 0 THROW 51000, 'Account admission lock unavailable.', 1;
-                """, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-        // </db:SqlServer>
-        // <db:PostgreSql>
-        if (context.Database.IsNpgsql())
-        {
-            var key = BinaryPrimitives.ReadInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes(resource)));
-            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", cancellationToken).ConfigureAwait(false);
-            return;
-        }
-        // </db:PostgreSql>
-        if (!string.Equals(context.Database.ProviderName, "Microsoft.EntityFrameworkCore.Sqlite", StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("Account admission requires a supported transactional database provider.");
-        }
+        return TransactionLock.AcquireAsync(
+            context,
+            $"{ProductIdentity.Prefix}:IAM:AccountAdmission:{tenantId:N}",
+            cancellationToken);
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception)

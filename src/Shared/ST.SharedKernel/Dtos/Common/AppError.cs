@@ -37,6 +37,15 @@ public sealed record AppError(ErrorType Type, string Code, string Message, IRead
             message);
     }
 
+    /// <summary>The save lost a race to another writer (HTTP 409, code <see cref="ErrorCodes.Conflict"/>).</summary>
+    public static AppError Conflict(string message)
+    {
+        return new(
+            ErrorType.Conflict,
+            ErrorCodes.Conflict,
+            message);
+    }
+
     public static AppError Unauthorized(string message)
     {
         return new(

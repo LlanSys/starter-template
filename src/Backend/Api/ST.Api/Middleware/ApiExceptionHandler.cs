@@ -2,6 +2,8 @@ using ST.Application.Exceptions;
 using ST.Domain.Exceptions;
 using ST.Domain.Shared.Exceptions;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using ST.SharedKernel.Dtos.Utilities;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using System.Security;
@@ -111,6 +113,14 @@ internal sealed class ApiExceptionHandler : IExceptionHandler
                 detail = string.IsNullOrWhiteSpace(exception.Message)
                     ? "A resource with the same identifier already exists."
                     : exception.Message;
+                problemDetails.Extensions["code"] = ErrorCodes.Conflict;
+                break;
+
+            case DbUpdateConcurrencyException:
+                status = StatusCodes.Status409Conflict;
+                title = "Conflict";
+                detail = "Someone else changed this record while you were saving it. Reload and try again.";
+                problemDetails.Extensions["code"] = ErrorCodes.Conflict;
                 break;
 
             case DomainException:
