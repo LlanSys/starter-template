@@ -37,7 +37,7 @@ UI.Blazor/Features/IAM/Users/Pages/AdminUsers.razor
 | Project | Direct solution project references |
 | --- | --- |
 | Domain, SharedKernel | None |
-| SharedKernel.Validation | Domain, SharedKernel |
+| SharedKernel.Validation | SharedKernel |
 | Application | Domain, SharedKernel, SharedKernel.Validation |
 | Persistence | Domain |
 | Infrastructure | Application, Persistence |

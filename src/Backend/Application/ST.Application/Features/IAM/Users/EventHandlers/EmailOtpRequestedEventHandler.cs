@@ -6,6 +6,7 @@ using ST.Application.Features.IAM.Users.Mappings;
 using ST.Application.Features.Shared.EmailTemplates.Mappings;
 using ST.Application.Utilities;
 using ST.Domain.Features.IAM.Users.Enums;
+using ST.SharedKernel.Features.IAM.Users.Enums;
 using ST.Domain.Features.IAM.Users.Events;
 using ST.SharedKernel.Dtos.Common;
 using MediatR;

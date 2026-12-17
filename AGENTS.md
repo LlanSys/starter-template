@@ -38,7 +38,7 @@ This file is the canonical source of truth and working contract for AI coding to
 ## Architecture Rules
 
 - Domain and SharedKernel have no solution project dependencies. Persistence references Domain only and implements repository and Unit of Work contracts defined there.
-- Application references Domain, SharedKernel, and the server-side SharedKernel.Validation project. Infrastructure references Application and Persistence for provider, Identity, and configuration integration. API composes Application, Infrastructure, and Persistence.
+- Application references Domain, SharedKernel, and the server-side SharedKernel.Validation project (which references SharedKernel only; shared enums such as `OtpPurpose` live in SharedKernel). Infrastructure references Application and Persistence for provider, Identity, and configuration integration. API composes Application, Infrastructure, and Persistence.
 - Blazor references SharedKernel and reaches backend features through typed HTTP clients. Keep UI contracts in the owning Blazor feature.
 - Keep feature-owned code inside `Features/{Context}/{Feature}` in every layer where that code exists. Keep host registration, middleware, app shell and session restoration, logging, generic caching and repositories, JSON helpers, and other application-wide infrastructure outside feature folders.
 - A feature workflow uses the context's own persistence. Cross-context calls use an operation, identifier, projection, or event from the owning context. Keep the existing named data access exceptions and the architecture tests in sync with the [feature folder convention](docs/architecture/feature-folder-convention.md).

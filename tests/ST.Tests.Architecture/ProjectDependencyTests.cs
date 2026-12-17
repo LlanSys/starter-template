@@ -9,7 +9,7 @@ public sealed class ProjectDependencyTests
     {
         { "Backend/Domain/ST.Domain", [] },
         { "Shared/ST.SharedKernel", [] },
-        { "Shared/ST.SharedKernel.Validation", ["Backend/Domain/ST.Domain", "Shared/ST.SharedKernel"] },
+        { "Shared/ST.SharedKernel.Validation", ["Shared/ST.SharedKernel"] },
         {
             "Backend/Application/ST.Application",
             ["Backend/Domain/ST.Domain", "Shared/ST.SharedKernel", "Shared/ST.SharedKernel.Validation"]
