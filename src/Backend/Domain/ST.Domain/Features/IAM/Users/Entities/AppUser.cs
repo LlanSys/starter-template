@@ -305,6 +305,16 @@ public class AppUser : IdentityUser, ISoftDeletable, IHasDomainEvents
         MarkUpdated(now, updatedBy);
     }
 
+    /// <summary>The signed-in user chose a new password, so a required first change (invitation, granted access) is done.</summary>
+    public void CompletePasswordChange(DateTimeOffset now, string updatedBy)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(updatedBy);
+
+        PasswordLastChanged = now;
+        RequirePasswordChange = false;
+        MarkUpdated(now, updatedBy);
+    }
+
     public void MarkUpdated(DateTimeOffset now, string? updatedBy = null)
     {
         UpdatedAt = now;

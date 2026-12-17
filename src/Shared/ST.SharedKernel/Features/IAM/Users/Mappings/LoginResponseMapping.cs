@@ -32,6 +32,9 @@ public static class LoginResponseMapping
             Permissions: permissions,
             SessionId: response.SessionId,
             MfaEnrollmentRequired: response.MfaEnrollmentRequired,
-            ProfilePictureUrl: user.ProfilePictureUrl);
+            ProfilePictureUrl: user.ProfilePictureUrl)
+        {
+            PasswordChangeRequired = user.RequirePasswordChange
+        };
     }
 }

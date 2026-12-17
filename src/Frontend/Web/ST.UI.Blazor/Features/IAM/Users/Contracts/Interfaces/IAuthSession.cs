@@ -40,6 +40,11 @@ public interface IAuthSession
     {
         get;
     }
+    /// <summary>True while the account must choose a new password before it can use anything else.</summary>
+    bool PasswordChangeRequired
+    {
+        get;
+    }
 
     Task InitializeAsync();
     Task RefreshAsync();

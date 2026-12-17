@@ -89,6 +89,8 @@ internal sealed class MfaEnrollmentMiddleware(
             || value.Contains("/iam/auth/refresh-token", StringComparison.OrdinalIgnoreCase)
             || value.Contains("/iam/auth/logout", StringComparison.OrdinalIgnoreCase)
             || value.Contains("/iam/auth/me", StringComparison.OrdinalIgnoreCase)
+            // A first sign-in can require both: the password change is allowed here so neither gate waits on the other.
+            || value.Contains("/iam/auth/password/change", StringComparison.OrdinalIgnoreCase)
             || value.Contains("/iam/users/totp", StringComparison.OrdinalIgnoreCase);
     }
 }

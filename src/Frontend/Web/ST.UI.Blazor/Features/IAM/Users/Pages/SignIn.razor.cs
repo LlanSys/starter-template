@@ -241,7 +241,7 @@ public partial class SignIn
 
             if (AuthSession.IsAuthenticated && workspaceResolved)
             {
-                Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired ? "/iam/security" : "/dashboard");
+                Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired || AuthSession.PasswordChangeRequired ? "/iam/security" : "/dashboard");
                 return;
             }
 
@@ -401,7 +401,7 @@ public partial class SignIn
 
             await InvokeAsync(() =>
             {
-                Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired ? "/iam/security" : "/dashboard");
+                Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired || AuthSession.PasswordChangeRequired ? "/iam/security" : "/dashboard");
             });
         }
         catch (Exception ex)
@@ -452,7 +452,7 @@ public partial class SignIn
                 return;
             }
 
-            Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired ? "/iam/security" : "/dashboard");
+            Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired || AuthSession.PasswordChangeRequired ? "/iam/security" : "/dashboard");
         }
         catch (Exception ex)
         {
@@ -548,7 +548,7 @@ public partial class SignIn
                 return;
             }
 
-            Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired ? "/iam/security" : "/dashboard");
+            Navigation.NavigateTo(AuthSession.MfaEnrollmentRequired || AuthSession.PasswordChangeRequired ? "/iam/security" : "/dashboard");
         }
         catch (Exception ex)
         {

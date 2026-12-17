@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using ST.Application.Features.ControlPlane.Modules;
 using ST.Persistence.Features.IAM.DataContext;
 using ST.SharedKernel.Features.ControlPlane;
+using ST.SharedKernel.Features.IAM.Users.Authorization;
 
 namespace ST.Api.Middleware;
 
@@ -26,7 +27,7 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
         var cancellationToken = context.RequestAborted;
         var account = await iam.Users.AsNoTracking()
             .Where(user => user.Id == userId && user.TenantId == tenantId && user.IsActive && !user.IsDeleted)
-            .Select(user => new { user.RequiresAdministratorSetup, user.TwoFactorEnabled, user.EmailConfirmed })
+            .Select(user => new { user.RequiresAdministratorSetup, user.TwoFactorEnabled, user.EmailConfirmed, user.RequirePasswordChange })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
         if (account is null || !account.EmailConfirmed)
@@ -38,6 +39,11 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
 
         var claims = principal.Claims.Where(claim => !IsAuthorityClaim(claim.Type)).ToList();
         claims.Add(new Claim("mfa_enrolled", account.TwoFactorEnabled ? "true" : "false"));
+        if (account.RequirePasswordChange)
+        {
+            claims.Add(new Claim(IamClaimTypes.PasswordChangeRequired, "true"));
+        }
+
         if (!account.RequiresAdministratorSetup)
         {
             var roles = from membership in iam.UserRoles.AsNoTracking()
@@ -91,6 +97,7 @@ internal sealed class LiveAuthorityMiddleware(RequestDelegate next)
             || string.Equals(claimType, "roles", StringComparison.OrdinalIgnoreCase)
             || string.Equals(claimType, "permission", StringComparison.OrdinalIgnoreCase)
             || string.Equals(claimType, PlatformAccess.StaffClaim, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(claimType, "mfa_enrolled", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(claimType, "mfa_enrolled", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(claimType, IamClaimTypes.PasswordChangeRequired, StringComparison.OrdinalIgnoreCase);
     }
 }

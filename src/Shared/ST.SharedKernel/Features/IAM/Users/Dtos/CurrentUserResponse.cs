@@ -19,6 +19,7 @@ public sealed record CurrentUserResponse(
     Uri? ProfilePictureUrl = null)
 {
     public bool AdministratorSetupRequired { get; init; }
+    public bool PasswordChangeRequired { get; init; }
     public Guid? SupportGrantId { get; init; }
     public bool IsReadOnlySupport { get; init; }
     public DateTimeOffset? SupportExpiresAt { get; init; }

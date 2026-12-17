@@ -39,6 +39,12 @@
                 <div class="card-heading">
                     <span>Password</span>
                 </div>
+                @if (AuthSession.PasswordChangeRequired)
+                {
+                    <MudAlert Severity="Severity.Warning"
+                              Variant="Variant.Outlined"
+                              Class="mt-2">You must choose a new password before you can continue.</MudAlert>
+                }
                 <p>Change your account password.</p>
 
                 <EditForm Model="_passwordModel"
@@ -260,6 +266,12 @@
                                 <ValidationMessage For="@(() => _verification.Code)" />
                             </div>
 
+                            @* Off by default: trusting the browser lets later sign-ins here skip the code. *@
+                            <label class="remember-row">
+                                <InputCheckbox @bind-Value="_verification.RememberDevice" />
+                                <span>Trust this device where supported</span>
+                            </label>
+
                             <MudButton Variant="Variant.Filled"
                                        Color="Color.Success"
                                        ButtonType="ButtonType.Submit"
@@ -409,7 +421,7 @@
             UserId = AuthSession.CurrentUser.AppUserId,
             Code = _verification.Code,
             RememberMe = false,
-            RememberDevice = true,
+            RememberDevice = _verification.RememberDevice,
             DeviceFingerprint = _verification.DeviceFingerprint
         });
 
@@ -426,6 +438,7 @@
         _setupInfo = null;
         _qrCodeDataUri = null;
         _verification.Code = string.Empty;
+        _verification.RememberDevice = false;
         await AuthSession.RefreshAsync();
         await LoadOtpStatusAsync();
         if (AuthSession.CurrentUser?.AdministratorSetupRequired == true)
@@ -462,6 +475,17 @@
         _passwordModel.NewPassword = string.Empty;
         _passwordModel.ConfirmNewPassword = string.Empty;
         _passwordMessage = "Password changed successfully.";
+
+        // The account no longer requires a change: reload it so the rest of the app opens.
+        if (AuthSession.PasswordChangeRequired)
+        {
+            await AuthSession.RefreshAsync();
+
+            if (AuthSession.IsAuthenticated && !AuthSession.PasswordChangeRequired && !AuthSession.MfaEnrollmentRequired)
+            {
+                Navigation.NavigateTo("/dashboard", replace: true);
+            }
+        }
     }
 
     private async Task DisableTotpAsync()

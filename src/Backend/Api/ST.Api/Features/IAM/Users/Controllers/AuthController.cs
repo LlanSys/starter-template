@@ -24,6 +24,17 @@ public sealed class AuthController(ISender sender) : BaseController
     public async Task<IActionResult> AcceptInvitation(AcceptAccountInvitationRequest request, CancellationToken cancellationToken)
         => HandleResponse(await sender.Send(new AcceptAccountInvitationCommand(request), cancellationToken).ConfigureAwait(false));
 
+    [HttpPost("invitation/validate")]
+    [AllowAnonymous]
+    [EnableRateLimiting("TwoFactorPolicy")]
+    public async Task<IActionResult> ValidateInvitation(InspectAccountInvitationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return HandleResponse(await sender.Send(new InspectAccountInvitationQuery(request.UserId, request.Token), cancellationToken)
+            .ConfigureAwait(false));
+    }
+
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("LoginPolicy")]
@@ -142,6 +153,18 @@ public sealed class AuthController(ISender sender) : BaseController
             .ConfigureAwait(false);
 
         return HandleResponse(response);
+    }
+
+    // Not on PasswordResetPolicy: forgot, verify and reset already use its three permits per window, so a fourth call
+    // for the page's up-front check would break a normal recovery.
+    [HttpPost("password/reset/validate")]
+    [AllowAnonymous]
+    [EnableRateLimiting("TwoFactorPolicy")]
+    public async Task<IActionResult> ValidatePasswordResetLink(ValidatePasswordResetLinkRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return HandleResponse(await sender.Send(new ValidatePasswordResetLinkQuery(request), cancellationToken).ConfigureAwait(false));
     }
 
     [HttpPost("password/forgot")]
