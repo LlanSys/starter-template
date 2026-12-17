@@ -53,6 +53,8 @@ public static class IamModuleDI
         services.AddScoped<SignInAutoJoin>();
         services.AddScoped<ITenantAccountLimitProvider, TenantAccountLimitProvider>();
         services.AddScoped<IAppUserService, AppUserService>();
+        services.AddScoped<IActiveHumanAccount, ActiveHumanAccount>();
+        services.AddScoped<IAccountDisplayNames, AccountDisplayNames>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<ISmsComposer, SmsComposer>();
         services.AddScoped<IUserContextService, UserContextService>();

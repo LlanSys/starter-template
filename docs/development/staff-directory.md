@@ -13,7 +13,7 @@ Both need the `staff-directory.search` permission and the `iam` module. The Tena
 
 ## What it returns
 
-`DirectoryUserResponse(Id, DisplayName, Email, Invited)`: active human accounts of the caller's workspace only (tenant filter plus `AccountKind.Human` and `IsActive`). `Invited` is true until the person has confirmed their email, that is, accepted their invitation. Nothing else about an account is exposed: no roles, permissions, phone numbers or sign-in state.
+`DirectoryUserResponse(Id, DisplayName, Email, Invited)`: active people of the caller's workspace only (the shared `Person` definition in [identity helpers](identity-helpers.md): human, active, not deleted, not locked out, not a support or demo account). `Invited` is true until the person has confirmed their email, that is, accepted their invitation. Nothing else about an account is exposed: no roles, permissions, phone numbers or sign-in state.
 
 ## Search behaviour
 

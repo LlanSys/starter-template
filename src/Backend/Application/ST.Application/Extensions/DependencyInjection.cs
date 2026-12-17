@@ -2,6 +2,8 @@ using ST.Application.Behaviours;
 using ST.Application.Configuration;
 using ST.Application.Contracts.Implementations.Common;
 using ST.Application.Contracts.Interfaces.Common;
+using ST.Application.Features.IAM.Users.Contracts.Implementations;
+using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
 
         services.AddScoped<IServiceManager, ServiceManager>();
+        services.AddScoped<IApprovalIndependence, ApprovalIndependence>();
 
     }
 }

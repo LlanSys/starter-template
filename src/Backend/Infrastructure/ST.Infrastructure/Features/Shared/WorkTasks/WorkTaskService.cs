@@ -6,12 +6,12 @@ using Microsoft.Extensions.Logging;
 // <db:PostgreSql>
 using Npgsql;
 // </db:PostgreSql>
+using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using ST.Application.Features.Shared.WorkTasks;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
 using ST.Domain.Features.ControlPlane.WorkTasks.Entities;
 using ST.Domain.Shared.Contracts.Common;
-using ST.Persistence.Features.IAM.DataContext;
 using ST.SharedKernel.Dtos.Common;
 using ST.SharedKernel.Features.Shared.Common.Enums;
 using ST.SharedKernel.Features.Shared.Dashboard;
@@ -20,7 +20,7 @@ namespace ST.Infrastructure.Features.Shared.WorkTasks;
 
 internal sealed partial class WorkTaskService(IControlPlaneUnitOfWork unit, WorkTaskSourceQuery sources,
     TaskAssigneeEligibility eligibility, ICurrentTenantProvider tenant, ICurrentActorProvider actor,
-    IamDBContext iam, TimeProvider clock, ILogger<WorkTaskService> logger) : IWorkTaskService
+    IAccountDisplayNames displayNames, TimeProvider clock, ILogger<WorkTaskService> logger) : IWorkTaskService
 {
     public async Task<DashboardTaskCounts> CountsAsync(string kind, CancellationToken cancellationToken)
     {
@@ -60,7 +60,7 @@ internal sealed partial class WorkTaskService(IControlPlaneUnitOfWork unit, Work
         var items = rows.Select(item => new DashboardTaskResponse(
             new DashboardTaskKey(kind, item.SubjectId, item.CycleId, item.CycleAt), item.SubjectLabel,
             Href(kind, item.TargetTenantId), item.AssigneeUserId,
-            item.AssigneeUserId is null ? null : names.GetValueOrDefault(item.AssigneeUserId, "Unavailable account"),
+            item.AssigneeUserId is null ? null : names[item.AssigneeUserId],
             item.AssigneeUserId is null ? null : eligibleIds.Contains(item.AssigneeUserId), item.Revision,
             item.AssigneeUserId is null, item.AssigneeUserId is not null && (canAssignOthers || item.AssigneeUserId == actorId)))
             .ToArray();
@@ -163,7 +163,7 @@ internal sealed partial class WorkTaskService(IControlPlaneUnitOfWork unit, Work
             .OfType<string>().Distinct().ToArray();
 
         var names = await NamesAsync(ids, cancellationToken).ConfigureAwait(false);
-        string? Name(string? id) => id is null ? null : id == ICurrentActorProvider.SystemActor ? "System" : names.GetValueOrDefault(id, "Unavailable account");
+        string? Name(string? id) => id is null ? null : names[id];
         return AppResponses.Success<IReadOnlyList<DashboardTaskHistoryResponse>>(events.Select(item => new DashboardTaskHistoryResponse(
             item.Action, Name(item.ActorId)!, Name(item.PreviousAssigneeUserId), Name(item.AssigneeUserId), item.CreatedAt)).ToArray());
     }
@@ -238,12 +238,9 @@ internal sealed partial class WorkTaskService(IControlPlaneUnitOfWork unit, Work
                    Revision = assignment == null ? null : assignment.Revision };
     }
 
-    private async Task<Dictionary<string, string>> NamesAsync(string[] ids, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<string, string>> NamesAsync(string[] ids, CancellationToken cancellationToken)
     {
-        var owner = tenant.TenantId;
-        return await iam.Users.IgnoreQueryFilters().AsNoTracking().Where(user => user.TenantId == owner && ids.Contains(user.Id))
-            .Select(user => new { user.Id, Name = user.FirstName + " " + user.LastName + " (" + (user.UserName ?? "Account") + ")" })
-            .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken).ConfigureAwait(false);
+        return await displayNames.FindAsync(ids, cancellationToken).ConfigureAwait(false);
     }
 
     private static string Href(string kind, Guid targetTenant)

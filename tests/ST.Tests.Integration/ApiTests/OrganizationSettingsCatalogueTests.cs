@@ -54,7 +54,7 @@ public sealed class OrganizationSettingsCatalogueTests(StarterTemplateWebApplica
         var history = await a.GetFromJsonAsync<AppResponse<IReadOnlyList<OrgSettingChangeResponse>>>(Root + "/history");
         Assert.Equal(3, history!.Data!.Count);
         Assert.Single(history.Data.Where(change => change.Reset));
-        Assert.All(history.Data, change => Assert.Equal("settings-test-actor", change.ActorId));
+        Assert.All(history.Data, change => Assert.Equal("Unknown user", change.ActorName));
         var bhistory = await b.GetFromJsonAsync<AppResponse<IReadOnlyList<OrgSettingChangeResponse>>>(Root + "/history");
         Assert.Single(bhistory!.Data!);
     }

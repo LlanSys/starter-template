@@ -101,7 +101,7 @@
                             <MudTd>@(OrganizationSettingCatalog.Find(context.Key)?.Label ?? context.Key)</MudTd>
                             <MudTd>@(context.PreviousValue ?? "Default")</MudTd>
                             <MudTd>@(context.Reset ? "Reset To Default" : context.Value)</MudTd>
-                            <MudTd>@context.ActorId</MudTd>
+                            <MudTd>@context.ActorName</MudTd>
                         </RowTemplate>
                         <NoRecordsContent>No changes recorded.</NoRecordsContent>
                         <PagerContent>

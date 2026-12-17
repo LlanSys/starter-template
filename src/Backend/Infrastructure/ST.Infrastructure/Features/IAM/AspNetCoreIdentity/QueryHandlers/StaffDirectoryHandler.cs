@@ -2,7 +2,7 @@ using ST.Persistence.Common;
 using ST.Persistence.Features.IAM.DataContext;
 using ST.Application.Features.IAM.Users.Queries;
 using ST.Domain.Features.IAM.Users.Entities;
-using ST.Domain.Features.IAM.Users.Enums;
+using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.SharedKernel.Dtos.Common;
 using ST.SharedKernel.Features.IAM.Users;
 using ST.SharedKernel.Features.IAM.Users.Dtos;
@@ -13,10 +13,10 @@ using Microsoft.EntityFrameworkCore;
 namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.QueryHandlers;
 
 /// <summary>
-/// Staff directory reads. Users are tenant-filtered by the IAM context; only active human accounts are returned,
+/// Staff directory reads. Users are tenant-filtered by the IAM context; only active people (<see cref="ActiveHumanAccount.Person"/>) are returned,
 /// projected to identifier, name and email.
 /// </summary>
-internal sealed class StaffDirectoryHandler(UserManager<AppUser> userManager, IamDBContext context)
+internal sealed class StaffDirectoryHandler(UserManager<AppUser> userManager, IamDBContext context, TimeProvider clock)
     : IRequestHandler<SearchStaffDirectoryQuery, AppResponse<IReadOnlyList<DirectoryUserResponse>>>,
         IRequestHandler<ResolveStaffDirectoryQuery, AppResponse<IReadOnlyList<DirectoryUserResponse>>>
 {
@@ -57,7 +57,7 @@ internal sealed class StaffDirectoryHandler(UserManager<AppUser> userManager, Ia
 
     private IQueryable<AppUser> ActiveUsers()
     {
-        return userManager.Users.AsNoTracking().Where(user => user.Kind == AccountKind.Human && user.IsActive);
+        return ActiveHumanAccount.WherePerson(userManager.Users.AsNoTracking(), context, clock.GetUtcNow());
     }
 
     private static IQueryable<DirectoryUserResponse> Project(IQueryable<AppUser> query)
