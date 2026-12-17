@@ -1231,6 +1231,27 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.PostgreSql
                         },
                         new
                         {
+                            Id = new Guid("0194f700-0000-7000-8000-0000000000a5"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            DisplayOrder = 0,
+                            Icon = "Menu",
+                            IsActive = true,
+                            Key = "staff-directory.search",
+                            Kind = 1,
+                            ModuleKey = "iam",
+                            OptionalPermissionKeys = new string[0],
+                            Path = "",
+                            PermissionKeys = new string[0],
+                            Placement = "Sidebar",
+                            RoleNames = new string[0],
+                            RowVersion = new byte[0],
+                            ShowInNavigation = false,
+                            Title = "Search active workspace users by name or email for pickers.",
+                            Version = 1
+                        },
+                        new
+                        {
                             Id = new Guid("0194f700-0000-7000-8000-000000000096"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CreatedBy = "System",
@@ -1412,7 +1433,7 @@ namespace ST.Persistence.Features.ControlPlane.Migrations.PostgreSql
                             ModuleKey = "iam",
                             OptionalPermissionKeys = new string[0],
                             Path = "",
-                            PermissionKeys = new[] { "users.view", "users.create", "users.edit", "users.deactivate", "users.manage_roles", "users.manage_permissions", "roles.view", "roles.create", "roles.edit", "roles.delete", "roles.manage_permissions", "menus.view", "menus.create", "menus.edit", "menus.delete", "tasks.assign", "sign_in.view", "sign_in.manage", "tenant-settings.view", "tenant-settings.create", "tenant-settings.update", "tenant-settings.delete", "support.approve" },
+                            PermissionKeys = new[] { "users.view", "users.create", "users.edit", "users.deactivate", "users.manage_roles", "users.manage_permissions", "roles.view", "roles.create", "roles.edit", "roles.delete", "roles.manage_permissions", "menus.view", "menus.create", "menus.edit", "menus.delete", "tasks.assign", "sign_in.view", "sign_in.manage", "staff-directory.search", "tenant-settings.view", "tenant-settings.create", "tenant-settings.update", "tenant-settings.delete", "support.approve" },
                             Placement = "Sidebar",
                             RoleNames = new string[0],
                             RowVersion = new byte[0],

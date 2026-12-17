@@ -12,6 +12,9 @@ public static class ExternalSignInErrors
     /// <summary>Connecting a provider from account security failed.</summary>
     public const string Connection = "connection";
 
+    /// <summary>An account invitation could not be accepted with the provider.</summary>
+    public const string Invitation = "invitation";
+
     /// <summary>An account would be created on first sign-in, but the workspace has no free seats.</summary>
     public const string Seats = "seats";
 

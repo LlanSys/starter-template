@@ -121,6 +121,7 @@
     {
         return error switch
         {
+            ExternalSignInErrors.Invitation => "Your invitation couldn't be accepted with this account. Use the Microsoft or Google account your invitation was sent to, or open the invitation link again and choose a password.",
             ExternalSignInErrors.Seats => "This workspace has reached its user limit, so an account couldn't be created for you. Ask your administrator to free a seat.",
             ExternalSignInErrors.UnprovenEmail => "Your account provider doesn't confirm your email address, so an account couldn't be created for you. Ask your administrator for an invitation.",
             ExternalSignInErrors.ExistingAccount => "An account with your email address already exists. Sign in with your usual method, then connect this provider in account security.",

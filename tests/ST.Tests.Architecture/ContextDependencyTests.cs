@@ -41,10 +41,12 @@ public sealed class ContextDependencyTests
         ["ControlPlane"] =
         [
             InfrastructureFeatures + "IAM.AspNetCoreIdentity.CommandHandlers.AcceptAccountInvitation",
+            InfrastructureFeatures + "IAM.AspNetCoreIdentity.CommandHandlers.AcceptAccountInvitationWithProvider",
             InfrastructureFeatures + "IAM.AspNetCoreIdentity.CommandHandlers.ExchangeSsoCode",
             InfrastructureFeatures + "IAM.AspNetCoreIdentity.CommandHandlers.GetCurrentUser",
             InfrastructureFeatures + "IAM.AspNetCoreIdentity.CommandHandlers.InviteAdminUser",
             InfrastructureFeatures + "IAM.AspNetCoreIdentity.CommandHandlers.RefreshToken",
+            InfrastructureFeatures + "IAM.AspNetCoreIdentity.QueryHandlers.InspectAccountInvitation",
             InfrastructureFeatures + "IAM.Users.Contracts.Implementations.Services.SessionService",
             InfrastructureFeatures + "Shared.Dashboard.GetDashboardAttentionQueryHandler",
             InfrastructureFeatures + "Shared.WorkTasks.WorkTaskService",

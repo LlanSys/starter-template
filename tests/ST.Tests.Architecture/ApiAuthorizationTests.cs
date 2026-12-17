@@ -30,6 +30,7 @@ public sealed class ApiAuthorizationTests
         "ExternalSignInController.Providers",
         "ExternalSignInController.SsoLogin",
         "ExternalSignInController.AcceptWithProvider",
+        "ExternalSignInController.AcceptAccountWithProvider", // Ordinary account invitation link, checked before the provider redirect.
         "ExternalSignInController.PrepareConnection",
         "ExternalSignInController.StartConnection",
         "ExternalSignInController.SsoCallback",
