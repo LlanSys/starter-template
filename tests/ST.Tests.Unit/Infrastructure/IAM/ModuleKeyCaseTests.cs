@@ -65,7 +65,7 @@ public sealed class ModuleKeyCaseTests
     {
         using var fixture = new Fixture();
         var user = await fixture.AddAccountantAsync(roleModule);
-        var eligibility = new TaskAssigneeEligibility(fixture.Iam, fixture.Tenant, fixture.Policy(enabledModule));
+        var eligibility = new TaskAssigneeEligibility(fixture.Iam, fixture.Tenant, fixture.Policy(enabledModule), TimeProvider.System);
         var definition = new DashboardTaskDefinition("journal-review", "Journal review", "A journal is waiting to be posted.",
             "Review journal", false, [Permission]);
 
@@ -92,7 +92,7 @@ public sealed class ModuleKeyCaseTests
         Assert.NotNull(seen);
         Assert.False(seen.IsInRole("Accountant"));
         Assert.DoesNotContain(seen.Claims, claim => claim.Type == "permission" && claim.Value == Permission);
-        var eligibility = new TaskAssigneeEligibility(fixture.Iam, fixture.Tenant, fixture.Policy("payments"));
+        var eligibility = new TaskAssigneeEligibility(fixture.Iam, fixture.Tenant, fixture.Policy("payments"), TimeProvider.System);
         var definition = new DashboardTaskDefinition("journal-review", "Journal review", "A journal is waiting to be posted.",
             "Review journal", false, [Permission]);
         Assert.Empty(await eligibility.FindAsync(definition, null, null, CancellationToken.None));
@@ -200,6 +200,14 @@ public sealed class ModuleKeyCaseTests
     private sealed class TestIamDBContext(DbContextOptions<TestIamDBContext> options, ICurrentTenantProvider tenant, ICurrentActorProvider actor)
         : IamDBContext(options, TimeProvider.System, tenant, actor)
     {
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+            // SQLite cannot compare DateTimeOffset text; the server providers can. Store the instant as a number in tests.
+            configurationBuilder.Properties<DateTimeOffset>().HaveConversion<Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter>();
+            configurationBuilder.Properties<DateTimeOffset?>().HaveConversion<Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter>();
+        }
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);

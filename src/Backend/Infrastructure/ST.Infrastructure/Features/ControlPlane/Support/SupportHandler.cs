@@ -21,7 +21,7 @@ using ST.SharedKernel.Features.ControlPlane.Demo;
 using ST.SharedKernel.Features.IAM.Users.Dtos;
 namespace ST.Infrastructure.Features.ControlPlane.Support;
 
-internal sealed class SupportHandler(IControlPlaneUnitOfWork plane, ICurrentTenantProvider tenant, ICurrentActorProvider actor, IHttpContextAccessor http, IServiceScopeFactory scopes, UserManager<AppUser> sourceUsers, ISupportSessionGuard guard, TimeProvider timeProvider) : IRequestHandler<SupportCommand, AppResponse<SupportResult>>
+internal sealed class SupportHandler(IControlPlaneUnitOfWork plane, ICurrentTenantProvider tenant, ICurrentActorProvider actor, IHttpContextAccessor http, IServiceScopeFactory scopes, UserManager<AppUser> sourceUsers, ISupportSessionGuard guard, TimeProvider timeProvider, IApprovalIndependence independence) : IRequestHandler<SupportCommand, AppResponse<SupportResult>>
 {
     public async Task<AppResponse<SupportResult>> Handle(SupportCommand command, CancellationToken ct)
     {
@@ -83,9 +83,15 @@ internal sealed class SupportHandler(IControlPlaneUnitOfWork plane, ICurrentTena
 
             if (command.Action == "approve")
             {
-                if (staff || principal.HasClaim(x => x.Type == "support_grant_id") || grant.WorkspaceId != tenant.TenantId || grant.VendorId == actor.ActorId || grant.Status != "Pending" || grant.CreatedAt < now.AddDays(-1))
+                if (staff || principal.HasClaim(x => x.Type == "support_grant_id") || grant.WorkspaceId != tenant.TenantId || grant.Status != "Pending" || grant.CreatedAt < now.AddDays(-1))
                 {
                     return Denied();
+                }
+
+                // Maker-checker: the customer's approver is never the vendor who asked, and must be an active person.
+                if (await independence.CheckAsync(actor.ActorId, [grant.VendorId, grant.CreatedBy], ct).ConfigureAwait(false) is { } refusal)
+                {
+                    return AppResponses.Failure<SupportResult>(refusal);
                 }
 
                 if (!await plane.Tenants.AnyAsync(x => x.Id == grant.WorkspaceId && x.Status == TenantStatus.Active, ct).ConfigureAwait(false))

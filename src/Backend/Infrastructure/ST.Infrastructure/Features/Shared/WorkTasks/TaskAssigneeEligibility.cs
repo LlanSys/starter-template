@@ -4,22 +4,22 @@ using ST.Application.Features.ControlPlane.Modules;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.Domain.Shared.Contracts.Common;
+using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.Persistence.Features.IAM.DataContext;
 using ST.SharedKernel.Features.ControlPlane;
 using ST.SharedKernel.Features.Shared.Dashboard;
 
 namespace ST.Infrastructure.Features.Shared.WorkTasks;
 
-internal sealed class TaskAssigneeEligibility(IamDBContext iam, ICurrentTenantProvider tenant, IEffectiveModulePolicy modules)
+internal sealed class TaskAssigneeEligibility(IamDBContext iam, ICurrentTenantProvider tenant, IEffectiveModulePolicy modules,
+    TimeProvider clock)
 {
     public async Task<IReadOnlyList<DashboardTaskAssigneeResponse>> FindAsync(DashboardTaskDefinition definition,
         string[]? userIds, string? search, CancellationToken cancellationToken)
     {
         var owner = tenant.TenantId;
-        var query = iam.Users.IgnoreQueryFilters().AsNoTracking().Where(user => user.TenantId == owner
-            && user.IsActive && !user.IsDeleted && user.EmailConfirmed && user.TwoFactorEnabled && (user.AdministratorInvitationId == null || user.AdministratorSetupCompletedAt != null)
-            && !iam.UserClaims.Any(claim => claim.UserId == user.Id && (claim.ClaimType == "support_grant_id"
-                || (claim.ClaimType == "demo_workspace" && claim.ClaimValue == "true"))));
+        var users = iam.Users.IgnoreQueryFilters().AsNoTracking().Where(user => user.TenantId == owner);
+        var query = ActiveHumanAccount.WhereEligible(users, iam, clock.GetUtcNow());
 
         if (userIds is not null) query = query.Where(user => userIds.Contains(user.Id));
 

@@ -33,7 +33,7 @@ Use eight limited profiles plus the generated QA staff administrator and existin
 | QA Platform Task Manager | Assign supported tasks to eligible operators | Grant access through assignment |
 | QA Staff Administrator | Configure staff and supported platform operations | Bypass customer support consent or KYC |
 
-Collection and approval are separated operationally in this exercise. A universal enforced maker/checker rule is not implemented; add one if the product requires it. The roster does not pretend it exists.
+Collection and approval are separated operationally in this exercise. There is no universal enforced maker/checker rule. Commands that need independent approval use the shared guard (see [maker-checker](maker-checker.md)); today the template applies it to support grant approval only. The roster does not pretend more exists.
 
 Each tenant gets three identities: its initial administrator, a coordinator and a reader. Tenant roles contain only implemented, available and delegatable permissions. Select the actual catalogue entries for the described duties; an attractive role label is not proof of access.
 

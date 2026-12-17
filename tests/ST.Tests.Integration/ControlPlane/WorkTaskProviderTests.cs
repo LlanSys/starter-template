@@ -14,6 +14,7 @@ using ST.Domain.Features.ControlPlane.Support.Entities;
 using ST.Domain.Features.ControlPlane.Tenants.Entities;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.Domain.Shared.Contracts.Common;
+using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.Infrastructure.Features.Shared.WorkTasks;
 using ST.Persistence.Features.ControlPlane;
 using ST.Persistence.Features.ControlPlane.DataContext;
@@ -127,8 +128,8 @@ public abstract class WorkTaskProviderTests<TFixture>(TFixture fixture) : IClass
             Assert.NotEmpty(source);
             Assert.All(source, item => Assert.NotEqual(Guid.Empty, item.SubjectId));
         }
-        var service = new WorkTaskService(unit, sources, new TaskAssigneeEligibility(iam, tenant, new TaskPolicy()),
-            tenant, actor, iam, clock, NullLogger<WorkTaskService>.Instance);
+        var service = new WorkTaskService(unit, sources, new TaskAssigneeEligibility(iam, tenant, new TaskPolicy(), clock),
+            tenant, actor, new AccountDisplayNames(iam, tenant), clock, NullLogger<WorkTaskService>.Instance);
 
         var page = await service.ListAsync("kyc-review", "unassigned", 1, 100, false, CancellationToken.None);
         Assert.True(page.IsSuccess, page.Message);

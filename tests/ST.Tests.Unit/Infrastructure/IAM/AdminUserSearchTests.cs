@@ -131,6 +131,14 @@ public sealed class AdminUserSearchTests
         ICurrentTenantProvider tenant, ICurrentActorProvider actor)
         : IamDBContext(options, TimeProvider.System, tenant, actor)
     {
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+            // SQLite cannot compare DateTimeOffset text; the server providers can. Store the instant as a number in tests.
+            configurationBuilder.Properties<DateTimeOffset>().HaveConversion<Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter>();
+            configurationBuilder.Properties<DateTimeOffset?>().HaveConversion<Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter>();
+        }
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
