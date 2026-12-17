@@ -53,11 +53,14 @@ internal sealed class ProcessPaymentWebhookHandler(
         if (string.Equals(data.EventType, "checkout.session.completed", StringComparison.OrdinalIgnoreCase))
         {
             paymentRecord.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Success, data.PaymentReference);
+            // The record is read without tracking, so it must be staged for the change to be saved.
+            await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
             await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
         }
         else if (string.Equals(data.EventType, "checkout.session.async_payment_failed", StringComparison.OrdinalIgnoreCase))
         {
             paymentRecord.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Failed, data.PaymentReference);
+            await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
             await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
         }
 

@@ -123,20 +123,13 @@ public sealed class PaymentReconciliationWorker(
                         continue;
                     }
 
-                    if (parsedStatus == PaymentStatus.Success)
+                    if (parsedStatus is PaymentStatus.Success or PaymentStatus.Failed or PaymentStatus.Cancelled)
                     {
-                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, "Success");
-                        record.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Success, statusMessage: "Reconciled from background gateway check");
-                    }
-                    else if (parsedStatus == PaymentStatus.Failed)
-                    {
-                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, "Failed");
-                        record.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Failed, statusMessage: "Reconciled from background gateway check");
-                    }
-                    else if (parsedStatus == PaymentStatus.Cancelled)
-                    {
-                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, "Cancelled");
-                        record.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Cancelled, statusMessage: "Reconciled from background gateway check");
+                        PaymentLogDefinitions.LogReconcilingPaymentStatus(logger, record.Id, parsedStatus.ToString());
+                        record.UpdateStatus(timeProvider.GetUtcNow(), parsedStatus, statusMessage: "Reconciled from background gateway check");
+
+                        // The list above is read without tracking, so the change is saved only once the record is staged.
+                        await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(record, cancellationToken).ConfigureAwait(false);
                     }
                 }
             }

@@ -48,6 +48,9 @@ internal sealed class ProcessMpesaC2BConfirmationHandler(
             {
                 // Update existing record
                 paymentRecord.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Success, transId);
+
+                // The record is read without tracking, so it must be staged for the change to be saved.
+                await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
             }
             else
             {
