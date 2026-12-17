@@ -15,13 +15,15 @@ namespace ST.Tests.Integration;
 public sealed class QueuedJobSerializationTests
 {
     [Fact]
-    public void Queued_request_keeps_its_fields_and_tenant()
+    public void Queued_request_keeps_its_fields_tenant_and_actor()
     {
         var tenantId = Guid.CreateVersion7();
         var tenant = Substitute.For<ICurrentTenantProvider>();
         tenant.TenantId.Returns(tenantId);
+        var actor = Substitute.For<ICurrentActorProvider>();
+        actor.ActorId.Returns("queueing-user");
         var service = new BackgroundJobService(
-            Substitute.For<ISchedulerFactory>(), NullLogger<BackgroundJobService>.Instance, tenant);
+            Substitute.For<ISchedulerFactory>(), NullLogger<BackgroundJobService>.Instance, tenant, actor);
 
         var job = service.BuildJob(new SampleCommand("payload", 42));
 
@@ -31,6 +33,7 @@ public sealed class QueuedJobSerializationTests
         Assert.Equal("payload", restored.Text);
         Assert.Equal(42, restored.Number);
         Assert.Equal(tenantId.ToString(), job.JobDataMap.GetString("TenantId"));
+        Assert.Equal("queueing-user", job.JobDataMap.GetString("ActorId"));
     }
 
     public sealed record SampleCommand(string Text, int Number) : IRequest;

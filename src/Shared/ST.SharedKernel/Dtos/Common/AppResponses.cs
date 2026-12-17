@@ -17,6 +17,9 @@ public static class AppResponses
     public static AppResponse<T> NotFound<T>(string message) =>
         new(AppError.NotFound(message));
 
+    public static AppResponse<T> Conflict<T>(string message) =>
+        new(AppError.Conflict(message)) { Message = message };
+
     public static AppResponse<T> ValidationFailure<T>(
         IReadOnlyDictionary<string, List<string>> validationErrors)
     {

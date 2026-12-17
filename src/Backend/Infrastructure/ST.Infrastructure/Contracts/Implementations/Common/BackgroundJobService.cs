@@ -10,7 +10,7 @@ using TriggerBuilder = Quartz.TriggerBuilder;
 
 namespace ST.Infrastructure.Contracts.Implementations.Common;
 
-internal sealed class BackgroundJobService(ISchedulerFactory _schedulerFactory, ILogger<BackgroundJobService> logger, ICurrentTenantProvider tenant) : IBackgroundJobService
+internal sealed class BackgroundJobService(ISchedulerFactory _schedulerFactory, ILogger<BackgroundJobService> logger, ICurrentTenantProvider tenant, ICurrentActorProvider actor) : IBackgroundJobService
 {
     public void Enqueue(IRequest request)
     {
@@ -64,9 +64,10 @@ internal sealed class BackgroundJobService(ISchedulerFactory _schedulerFactory, 
 
         return JobBuilder.Create<MediatorSerializedJob>()
             .WithIdentity($"{type.Name}_{Guid.CreateVersion7()}", "MediatRGroup")
-            .UsingJobData("CommandData", JsonSerializer.Serialize(request, type))
-            .UsingJobData("CommandType", type.AssemblyQualifiedName!)
-            .UsingJobData("TenantId", tenant.TenantId.ToString())
+            .UsingJobData(MediatorSerializedJob.CommandDataKey, JsonSerializer.Serialize(request, type))
+            .UsingJobData(MediatorSerializedJob.CommandTypeKey, type.AssemblyQualifiedName!)
+            .UsingJobData(MediatorSerializedJob.TenantIdKey, tenant.TenantId.ToString())
+            .UsingJobData(MediatorSerializedJob.ActorIdKey, actor.ActorId)
             .Build();
     }
 }

@@ -161,6 +161,8 @@ public static class DependencyInjection
         {
             services.AddHostedService<ProvisioningTimeoutWorker>();
         }
+        services.AddScoped<BackgroundExecutionContext>();
+        services.AddScoped<IModuleTenantDirectory, ModuleTenantDirectory>();
         services.AddScoped<WorkspaceTenantOverride>();
         services.AddScoped<IWorkspaceTenantOverride>(provider => provider.GetRequiredService<WorkspaceTenantOverride>());
         services.AddScoped<IDemoFixture, NavigationDemoFixture>();
@@ -322,7 +324,8 @@ public static class DependencyInjection
                 ? new BackgroundJobService(
                     _.GetRequiredService<ISchedulerFactory>(),
                     _.GetRequiredService<ILogger<BackgroundJobService>>(),
-                    _.GetRequiredService<ICurrentTenantProvider>())
+                    _.GetRequiredService<ICurrentTenantProvider>(),
+                    _.GetRequiredService<ICurrentActorProvider>())
                 : new NoOpBackgroundJobService());
 
         services.AddScoped<IEncryptionService, EncryptionService>();

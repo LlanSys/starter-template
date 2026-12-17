@@ -1,3 +1,4 @@
+using ST.Domain.Shared;
 using ST.Persistence.Common;
 using System.Security.Claims;
 using System.Text.Json;
@@ -312,27 +313,13 @@ internal sealed partial class PlatformStaffService(
         catch (DbUpdateConcurrencyException ex)
         {
             ChangeRejected(logger, ex);
-            return AppResponses.Failure<T>("This account changed. Refresh before saving.");
+            return AppResponses.Conflict<T>("This account changed. Refresh before saving.");
         }
     }
 
-    private async Task LockAsync(CancellationToken ct)
+    private Task LockAsync(CancellationToken ct)
     {
-        // <db:SqlServer>
-        if (db.Database.IsSqlServer())
-        {
-            await db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sys.sp_getapplock @Resource = N'ST:IAM:PlatformStaffAuthority', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 30000; IF @r < 0 THROW 51000, 'Authority lock unavailable', 1;", ct).ConfigureAwait(false);
-            return;
-        }
-        // </db:SqlServer>
-        // <db:PostgreSql>
-        if (db.Database.IsNpgsql())
-        {
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(731043, 1)", ct).ConfigureAwait(false);
-            return;
-        }
-        // </db:PostgreSql>
-        throw new NotSupportedException("Platform staff administration requires a supported database provider.");
+        return TransactionLock.AcquireAsync(db, $"{ProductIdentity.Prefix}:IAM:PlatformStaffAuthority", ct);
     }
 
     private async Task<bool> AuthorizedAsync(string permission, CancellationToken ct)

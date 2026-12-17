@@ -7,6 +7,7 @@ using ST.Domain.Features.ControlPlane.Modules.Entities;
 using ST.Domain.Features.ControlPlane.Tenants.Enums;
 using ST.Domain.Features.IAM.Contracts;
 using ST.Domain.Features.IAM.Users.Entities;
+using ST.Domain.Shared.Contracts.Common;
 using ST.Infrastructure.Configuration;
 using ST.Infrastructure.Contracts.Implementations.Common;
 using ST.SharedKernel.Features.ControlPlane.Tenants.Dtos;
@@ -20,6 +21,7 @@ namespace ST.Infrastructure.Features.ControlPlane.Provisioning;
 
 internal sealed partial class WorkspaceAdministratorAccess(
     IControlPlaneUnitOfWork plane,
+    IModuleTenantDirectory directory,
     IServiceScopeFactory scopes,
     IOptions<OrgSettings> hostSettings,
     ILogger<WorkspaceAdministratorAccess> logger) : IWorkspaceAdministratorAccess
@@ -82,13 +84,7 @@ internal sealed partial class WorkspaceAdministratorAccess(
 
     public async Task ReconcileAsync(CancellationToken cancellationToken)
     {
-        var hostStamp = hostSettings.Value.DeploymentStampId;
-        var tenantIds = await plane.Tenants.ListAsync(
-            query => query
-                .Where(tenant => tenant.Status == TenantStatus.Active && tenant.WorkspaceVersion > 0
-                    && (!hostStamp.HasValue || tenant.DeploymentStampId == hostStamp))
-                .Select(tenant => tenant.Id),
-            cancellationToken).ConfigureAwait(false);
+        var tenantIds = await directory.GetHostedTenantsAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var tenantId in tenantIds)
         {

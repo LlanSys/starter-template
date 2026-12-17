@@ -1,6 +1,8 @@
 using ST.Api.Logging;
 using ST.Application.Features.Shared.Payments.Contracts.Interfaces;
 using ST.Domain.Features.Shared.Contracts;
+using ST.Domain.Shared.Contracts.Common;
+using ST.Infrastructure.Contracts.Implementations.Common;
 using ST.Domain.Features.Shared.Payments.Enums;
 using ST.SharedKernel.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -41,9 +43,34 @@ public sealed class PaymentReconciliationWorker(
         PaymentLogDefinitions.LogPaymentReconciliationWorkerStopping(logger);
     }
 
+    /// <summary>Visits each workspace entitled to payments in turn; one failing workspace never holds back the others.</summary>
     private async Task ReconcilePendingPaymentsAsync(CancellationToken cancellationToken)
     {
+        IReadOnlyList<Guid> tenantIds;
+        using (var directoryScope = serviceProvider.CreateScope())
+        {
+            tenantIds = await directoryScope.ServiceProvider.GetRequiredService<IModuleTenantDirectory>()
+                .GetActiveTenantsAsync("payments", cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var tenantId in tenantIds)
+        {
+            try
+            {
+                await ReconcileWorkspaceAsync(tenantId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PaymentLogDefinitions.LogPaymentReconciliationWorkerError(logger, ex);
+            }
+        }
+    }
+
+    private async Task ReconcileWorkspaceAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
         using var scope = serviceProvider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<BackgroundExecutionContext>()
+            .Initialize(tenantId, ICurrentActorProvider.SystemActor);
         var sharedUnitOfWork = scope.ServiceProvider.GetRequiredService<ISharedUnitOfWork>();
         var paymentGateway = scope.ServiceProvider.GetRequiredService<IPaymentGateway>();
 
