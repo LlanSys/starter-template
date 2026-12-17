@@ -42,7 +42,8 @@ internal class TenantService(IBackendApiClient client) : ITenantService
             request: request,
             requiresAuthentication: true,
             unavailableMessage: "Unable to create tenant.",
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false).ConfigureAwait(false);
     }
 
     public async Task<AppResponse<TenantResponse>> UpdateAsync(Guid id, UpdateTenantRequest request, CancellationToken cancellationToken = default)
@@ -84,7 +85,8 @@ internal class TenantService(IBackendApiClient client) : ITenantService
             request: request,
             requiresAuthentication: true,
             unavailableMessage: "Unable to approve tenant.",
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false).ConfigureAwait(false);
     }
 
     public Task<AppResponse<TenantResponse>> RetryProvisioningAsync(Guid id, CancellationToken cancellationToken = default)
@@ -94,7 +96,8 @@ internal class TenantService(IBackendApiClient client) : ITenantService
             $"{BasePath}/{id}/provisioning/retry",
             requiresAuthentication: true,
             unavailableMessage: "Unable to retry provisioning.",
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false);
     }
 
     public async Task<AppResponse<ModuleAccessPreviewResponse>> PreviewModuleAsync(Guid id, string moduleKey, CancellationToken cancellationToken = default)
@@ -115,7 +118,8 @@ internal class TenantService(IBackendApiClient client) : ITenantService
             request: request,
             requiresAuthentication: true,
             unavailableMessage: "Unable to add module.",
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false).ConfigureAwait(false);
     }
 
     public async Task<AppResponse<TenantResponse>> RemoveModuleAsync(Guid id, string moduleKey, CancellationToken cancellationToken = default)

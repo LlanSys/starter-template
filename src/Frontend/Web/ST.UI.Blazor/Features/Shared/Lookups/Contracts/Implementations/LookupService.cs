@@ -42,7 +42,8 @@ internal sealed class LookupService(IBackendApiClient apiClient, IOptions<Backen
             Format(_apiSettings.Endpoints.Shared.LookupCreate, lookupType),
             request,
             unavailableMessage: "The lookup service is unavailable. Please try again.",
-            timeoutMessage: "The lookup service timed out. Please try again.");
+            timeoutMessage: "The lookup service timed out. Please try again.",
+            allowTransportRetries: false);
 
     public Task<AppResponse<LookupResponse>> UpdateAsync(string lookupType, int id, UpdateLookupRequest request)
         => apiClient.SendAsync<LookupResponse>(

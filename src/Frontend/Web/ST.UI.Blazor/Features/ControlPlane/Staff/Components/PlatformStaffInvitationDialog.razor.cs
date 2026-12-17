@@ -39,7 +39,8 @@ public partial class PlatformStaffInvitationDialog
             var result = await Api.SendAsync<bool>(
                 HttpMethod.Post,
                 $"api/v1/control-plane/staff/{Account.UserId}/invitation",
-                new PlatformStaffInvitationRequest(Account.Revision, _reason.Trim())
+                new PlatformStaffInvitationRequest(Account.Revision, _reason.Trim()),
+                allowTransportRetries: false
             );
 
             if (result.IsSuccess)

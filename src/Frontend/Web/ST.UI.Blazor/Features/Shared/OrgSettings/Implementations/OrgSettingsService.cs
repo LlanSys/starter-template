@@ -68,7 +68,8 @@ internal sealed class OrgSettingsService(IBackendApiClient apiClient, IOptions<B
             request,
             unavailableMessage: "The tenant settings service is unavailable. Please try again.",
             timeoutMessage: "The request timed out. Please try again.",
-            cancellationToken: ct);
+            cancellationToken: ct,
+            allowTransportRetries: false);
     }
 
     public Task<AppResponse<OrgSettingResponse>> UpdateOrgSettingAsync(UpdateOrgSettingRequest request, CancellationToken ct = default)

@@ -90,7 +90,8 @@ public partial class PlatformStaffDialog
                     _last.Trim(),
                     _keys.ToArray(),
                     _reason.Trim()
-                )
+                ),
+                allowTransportRetries: false
             ) : await Api.SendAsync<PlatformStaffResponse>(
                 HttpMethod.Put,
                 $"api/v1/control-plane/staff/{Account.UserId}",

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ST.SharedKernel.Dtos.Common;
+using ST.SharedKernel.Dtos.Utilities;
 using ST.SharedKernel.Features.Shared.Common.Enums;
 using ST.UI.Blazor.Features.Shared.BackendApi.Contracts.Interfaces;
 using ST.UI.Blazor.Features.Shared.Messaging;
@@ -35,7 +36,8 @@ internal sealed class BackendApiClient(
         string? unavailableMessage = null,
         string? timeoutMessage = null,
         CancellationToken cancellationToken = default,
-        bool includeWorkspaceSelector = true)
+        bool includeWorkspaceSelector = true,
+        bool allowTransportRetries = true)
     {
         ArgumentNullException.ThrowIfNull(method);
         ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
@@ -58,7 +60,7 @@ internal sealed class BackendApiClient(
             }
         }
 
-        var maxAttempts = Math.Max(1, _apiSettings.TransientRetryCount + 1);
+        var maxAttempts = allowTransportRetries ? Math.Max(1, _apiSettings.TransientRetryCount + 1) : 1;
         var delay = TimeSpan.FromMilliseconds(_apiSettings.TransientRetryDelayMilliseconds);
 
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
@@ -280,13 +282,45 @@ internal sealed class BackendApiClient(
                 await ReadErrorMessageAsync(response).ConfigureAwait(false),
                 "The request could not be completed. Please try again or contact support if the problem persists.");
 
+        var problemCode = await ReadProblemCodeAsync(response).ConfigureAwait(false);
+
         return response.StatusCode switch
         {
             HttpStatusCode.Unauthorized => AppResponses.Failure<T>(new AppError(ErrorType.Unauthorized, "UNAUTHORIZED", message)),
             HttpStatusCode.Forbidden => AppResponses.Failure<T>(AppError.Forbidden(message)),
+
+            // A lost write race and a refused business rule keep the server's code, so a page can react to it.
+            HttpStatusCode.Conflict => AppResponses.Failure<T>(
+                new AppError(ErrorType.Conflict, problemCode ?? ErrorCodes.Conflict, message)) with { Message = message },
+            HttpStatusCode.UnprocessableEntity => AppResponses.Failure<T>(
+                new AppError(ErrorType.BusinessRule, problemCode ?? ErrorCodes.BusinessRule, message)) with { Message = message },
             HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError => ServiceFailure<T>(message),
             _ => AppResponses.Failure<T>(message)
         };
+    }
+
+    private static async Task<string?> ReadProblemCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                return null;
+            }
+
+            using var document = JsonDocument.Parse(content);
+            var code = document.RootElement.ValueKind == JsonValueKind.Object
+                ? TryGetString(document.RootElement, "code")
+                : null;
+
+            return string.IsNullOrWhiteSpace(code) ? null : code;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private async Task<AppResponse<T>?> TryReadAppResponseAsync<T>(HttpResponseMessage response, string endpoint)
