@@ -58,6 +58,9 @@ internal sealed class ProcessMpesaStkCallbackHandler(
                 paymentRecord.UpdateStatus(timeProvider.GetUtcNow(), PaymentStatus.Failed, statusMessage: resultDesc);
             }
 
+            // The record is read without tracking, so it must be staged for the change to be saved.
+            await sharedUnitOfWork.PaymentRecordRepository.UpdateAsync(paymentRecord, cancellationToken).ConfigureAwait(false);
+
             await sharedUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
             LogDefinitions.LogMpesaStkCallbackProcessed(logger, checkoutRequestId, resultCode);

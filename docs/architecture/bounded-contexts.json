@@ -1,0 +1,7 @@
+{
+  "contexts": [
+    { "name": "ControlPlane", "kind": "platform", "dbContext": "ControlPlaneDBContext" },
+    { "name": "IAM", "kind": "platform", "dbContext": "IamDBContext" },
+    { "name": "Shared", "kind": "platform", "dbContext": "SharedDBContext" }
+  ]
+}
