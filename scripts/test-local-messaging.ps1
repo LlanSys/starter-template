@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$SkipStart)
 
 $ErrorActionPreference = 'Stop'
 
@@ -25,18 +25,24 @@ foreach ($required in @('RABBITMQ_USER', 'RABBITMQ_PASSWORD')) {
     }
 }
 
-& docker compose --env-file $envFile -f $composeFile up -d --wait rabbitmq
-if ($LASTEXITCODE -ne 0) {
-    throw "RabbitMQ startup failed with exit code $LASTEXITCODE."
+if (-not $SkipStart) {
+    # Check the endpoints first: starting RabbitMQ on a port another local application holds fails late and confusingly.
+    & (Join-Path $PSScriptRoot 'check-local-endpoints.ps1') -ComposeFiles $composeFile
+    & docker compose --env-file $envFile -f $composeFile up -d --wait rabbitmq
+    if ($LASTEXITCODE -ne 0) {
+        throw "RabbitMQ startup failed with exit code $LASTEXITCODE."
+    }
+}
+
+# Ask Compose which host port RabbitMQ got, rather than assuming the value in the environment file.
+$endpoint = docker compose --env-file $envFile -f $composeFile port rabbitmq 5672
+if ($LASTEXITCODE -ne 0 -or $endpoint -notmatch ':(\d+)$') {
+    throw 'The RabbitMQ port is unavailable. Start the local platform, or drop -SkipStart.'
 }
 
 $env:ST_RUN_RABBITMQ_TESTS = 'true'
 $env:ST_RABBITMQ_HOST = 'localhost'
-$env:ST_RABBITMQ_PORT = if ($environment.ContainsKey('RABBITMQ_HOST_PORT')) {
-    $environment.RABBITMQ_HOST_PORT
-} else {
-    '5675'
-}
+$env:ST_RABBITMQ_PORT = $matches[1]
 $env:ST_RABBITMQ_VIRTUAL_HOST = '/'
 $env:ST_RABBITMQ_USERNAME = $environment.RABBITMQ_USER
 $env:ST_RABBITMQ_PASSWORD = $environment.RABBITMQ_PASSWORD

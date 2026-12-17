@@ -83,6 +83,11 @@ if (-not $environment.ContainsKey('SEQ_PASSWORD')) {
     Add-Content -LiteralPath $envFile -Value "SEQ_PASSWORD=$(New-LocalSecret)"
     $environment = Read-EnvironmentFile $envFile
 }
+if (-not $environment.ContainsKey('GRAFANA_ADMIN_PASSWORD')) {
+    # Grafana (observability profile) signs in as "admin" with this password.
+    Add-Content -LiteralPath $envFile -Value "GRAFANA_ADMIN_PASSWORD=$(New-LocalSecret)"
+    $environment = Read-EnvironmentFile $envFile
+}
 if (-not $environment.ContainsKey('REDIS_HOST_PORT')) {
     Add-Content -LiteralPath $envFile -Value 'REDIS_HOST_PORT=6382'
     $environment = Read-EnvironmentFile $envFile
@@ -107,6 +112,8 @@ $defaultPorts = [ordered]@{
     MAILPIT_SMTP_HOST_PORT = 1030
     MAILPIT_UI_HOST_PORT = 8030
     SEQ_HOST_PORT = 5344
+    PROMETHEUS_HOST_PORT = 9400
+    GRAFANA_HOST_PORT = 3300
     AZURITE_BLOB_HOST_PORT = 10020
     AZURITE_QUEUE_HOST_PORT = 10021
     AZURITE_TABLE_HOST_PORT = 10022
