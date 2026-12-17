@@ -44,6 +44,9 @@ internal static partial class PersistenceLogDefinitions
     [LoggerMessage(EventId = 4206, Level = LogLevel.Error, Message = "Error in retryable transaction. Rolling back...")]
     public static partial void LogRetryableTransactionErrorRollback(ILogger logger, Exception ex);
 
+    [LoggerMessage(EventId = 4230, Level = LogLevel.Error, Message = "Rolling back a failed transaction attempt also failed; the original error is kept.")]
+    public static partial void LogTransactionRollbackFailed(ILogger logger, Exception ex);
+
     [LoggerMessage(EventId = 4207, Level = LogLevel.Error, Message = "Unhandled error while saving changes in {ContextName}")]
     public static partial void LogDBContextSaveChangesError(ILogger logger, string contextName, Exception ex);
 
