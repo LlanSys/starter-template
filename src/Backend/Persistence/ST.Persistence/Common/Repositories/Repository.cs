@@ -211,5 +211,8 @@ public class Repository<T>(DbContext context) : IRepository<T> where T : class
         return Task.FromResult(entities.Count);
     }
 
+    public IQueryable<T> WhereAnyContains(IQueryable<T> query, string text, params Expression<Func<T, string?>>[] columns)
+        => query.WhereAnyContains(_context, text, columns);
+
 
 }
