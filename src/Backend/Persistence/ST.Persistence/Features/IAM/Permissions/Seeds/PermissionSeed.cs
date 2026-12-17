@@ -42,6 +42,7 @@ internal static class PermissionSeed
         Create("0194f700-0000-7000-8000-000000000092", "Shared", "tasks", "assign", "Assign operational tasks within this workspace."),
         Create("0194f700-0000-7000-8000-0000000000a1", "IAM", "sign_in", "view", "View the Microsoft directories and Google domains bound for sign-in."),
         Create("0194f700-0000-7000-8000-0000000000a2", "IAM", "sign_in", "manage", "Connect and remove Microsoft directories and Google domains for sign-in."),
+        Create("0194f700-0000-7000-8000-0000000000a5", "IAM", "staff-directory", "search", "Search active workspace users by name or email for pickers."),
         .. PlatformItems
     ];
 

@@ -1341,6 +1341,22 @@ namespace ST.Persistence.Features.IAM.Migrations.SqlServer
                         },
                         new
                         {
+                            Id = new Guid("0194f700-0000-7000-8000-0000000000a5"),
+                            Action = "search",
+                            Context = "IAM",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            CreatedBy = "System",
+                            Description = "Search active workspace users by name or email for pickers.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            Key = "staff-directory.search",
+                            ModuleKey = "iam",
+                            Resource = "staff-directory",
+                            RowVersion = new byte[0],
+                            TenantId = new Guid("0194f700-0000-7000-8000-000000000001")
+                        },
+                        new
+                        {
                             Id = new Guid("0194f700-0000-7000-8000-000000000096"),
                             Action = "view",
                             Context = "IAM",

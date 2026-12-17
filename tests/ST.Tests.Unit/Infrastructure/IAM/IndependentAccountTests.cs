@@ -576,6 +576,64 @@ public sealed class IndependentAccountTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("someone-else@example.test")]
+    public async Task InvitationAcceptedWithAProviderNeedsTheProviderToProveTheInvitedEmail(string? provenEmail)
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync();
+        user.IsActive = true;
+        await fixture.Users.UpdateAsync(user);
+        var token = await fixture.Users.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, AccountInvitation.Purpose(user));
+
+        var response = await fixture.AcceptWithProvider.Handle(
+            new AcceptAccountInvitationWithProviderCommand(user.Id, token, "EntraId", "entra-key-1", provenEmail), CancellationToken.None);
+
+        Assert.False(response.IsSuccess);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.False((await fixture.Users.FindByIdAsync(user.Id))!.EmailConfirmed);
+        Assert.Null(await fixture.Users.FindByLoginAsync("EntraId", "entra-key-1"));
+        Assert.True((await fixture.Inspect.Handle(new InspectAccountInvitationQuery(user.Id, token), CancellationToken.None)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("unknown-provider")]
+    [InlineData("tampered-token")]
+    [InlineData("already-accepted")]
+    [InlineData("identity-in-use")]
+    public async Task InvitationAcceptedWithAProviderRefusesWhatThePasswordPathRefuses(string rejection)
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync();
+        user.IsActive = true;
+        await fixture.Users.UpdateAsync(user);
+        var token = await fixture.Users.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, AccountInvitation.Purpose(user));
+        var provider = rejection == "unknown-provider" ? "Facebook" : "Google";
+
+        if (rejection == "already-accepted")
+        {
+            user.EmailConfirmed = true;
+            await fixture.Users.UpdateAsync(user);
+        }
+
+        if (rejection == "identity-in-use")
+        {
+            var other = AppUser.CreateAccount(DateTimeOffset.UnixEpoch, fixture.Tenant.TenantId, "other", "Other", "Person", "other@example.test", null, ActorId);
+            Assert.True((await fixture.Users.CreateAsync(other, Password)).Succeeded);
+            Assert.True((await fixture.Users.AddLoginAsync(other, new UserLoginInfo("Google", "google-key-2", "Google"))).Succeeded);
+        }
+
+        var response = await fixture.AcceptWithProvider.Handle(new AcceptAccountInvitationWithProviderCommand(
+            user.Id, rejection == "tampered-token" ? token + "x" : token, provider, "google-key-2", "user@example.test"), CancellationToken.None);
+
+        Assert.False(response.IsSuccess);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal(rejection == "already-accepted", (await fixture.Users.FindByIdAsync(user.Id))!.EmailConfirmed);
+        Assert.Empty(await fixture.Users.GetLoginsAsync(user));
+    }
+
+    [Theory]
     [InlineData("disabled")]
     [InlineData("deleted")]
     [InlineData("other-tenant")]
@@ -1177,6 +1235,14 @@ public sealed class IndependentAccountTests
         {
             get;
         }
+        public AcceptAccountInvitationWithProvider AcceptWithProvider
+        {
+            get;
+        }
+        public InspectAccountInvitation Inspect
+        {
+            get;
+        }
         public ResetPassword Reset
         {
             get;
@@ -1221,6 +1287,11 @@ public sealed class IndependentAccountTests
             Deactivate = new DeactivateAdminUser(Users, uow, Tenant, NullLogger<DeactivateAdminUser>.Instance, TimeProvider.System);
             Reset = new ResetPassword(Users, uow, Substitute.For<ICacheService>(), Publisher, Tenant, NullLogger<ResetPassword>.Instance, TimeProvider.System);
             AcceptInvitation = new AcceptAccountInvitation(Users, uow, Tenant, NullLogger<AcceptAccountInvitation>.Instance, Substitute.For<IControlPlaneUnitOfWork>(), TimeProvider.System);
+            AcceptWithProvider = new AcceptAccountInvitationWithProvider(Users, uow, Tenant, Substitute.For<IControlPlaneUnitOfWork>(),
+                new SsoCodeStore(Context, uow, Tenant, Users, TimeProvider.System), TimeProvider.System,
+                NullLogger<AcceptAccountInvitationWithProvider>.Instance);
+
+            Inspect = new InspectAccountInvitation(Users, Tenant, Substitute.For<IControlPlaneUnitOfWork>());
             Invite = new InviteAdminUser(Users, Tenant, Email, Options.Create(EmailSettings), NullLogger<InviteAdminUser>.Instance, Substitute.For<IControlPlaneUnitOfWork>());
         }
 

@@ -20,7 +20,7 @@
     <div class="auth-card">
         <AuthBrand TenantId="TenantId" />
         <div class="auth-heading">
-            <h1>Set up your account</h1><p>Choose your password.</p>
+            <h1>Set up your account</h1><p>@(_completed ? "Your account is ready." : _providers.Length > 0 ? "Continue with your Microsoft or Google account, or choose a password." : "Choose your password.")</p>
         </div>
         @if (_completed)
         {
@@ -62,6 +62,34 @@
                         disabled="@_busy"
                         @onclick="AcceptAsync">@UiLabels.TitleCase(_busy ? "Completing..." : "Complete setup")</button>
             </div>
+            @if (_providers.Length > 0 && TenantId is { } tenantId)
+            {
+                <p class="text-muted mt-3 mb-1">Or use the Microsoft or Google account your invitation was sent to:</p>
+                @foreach (var provider in _providers)
+                {
+                    <form method="post"
+                          action="@($"{ApiSettings.Value.PublicBaseUrl!.TrimEnd('/')}/api/v{ApiSettings.Value.Version}/iam/auth/sso/accept-account")"
+                          class="mt-2">
+                        <input type="hidden"
+                               name="tenantId"
+                               value="@tenantId" />
+                        <input type="hidden"
+                               name="userId"
+                               value="@UserId" />
+                        <input type="hidden"
+                               name="token"
+                               value="@Token" />
+                        <input type="hidden"
+                               name="provider"
+                               value="@provider.Scheme" />
+                        <input type="hidden"
+                               name="returnUrl"
+                               value="@($"{Navigation.BaseUri}iam/sso-callback")" />
+                        <button type="submit"
+                                class="btn btn-outline-secondary">Continue With @provider.DisplayName</button>
+                    </form>
+                }
+            }
         }
     </div>
 </section>
@@ -72,12 +100,30 @@
     {
         if (!firstRender || TenantId is null) return;
         var selected = await WorkspaceSelection.GetAsync();
-        if (selected?.TenantId == TenantId) return;
+        if (selected?.TenantId == TenantId)
+        {
+            await LoadProvidersAsync();
+            return;
+        }
         var response = await ApiClient.SendAsync<WorkspaceInfoResponse>(HttpMethod.Get, $"api/v1/workspaces/resolve?tenantId={TenantId}", requiresAuthentication: false);
         if (!response.IsSuccess || response.Data is null) { _message = "This workspace is not available."; StateHasChanged(); return; }
         await WorkspaceSelection.SetAsync(WorkspaceSelectionInfo.From(response.Data));
         Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
     }
+    private async Task LoadProvidersAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ApiSettings.Value.PublicBaseUrl) || string.IsNullOrWhiteSpace(UserId) || string.IsNullOrWhiteSpace(Token))
+        {
+            return;
+        }
+
+        var providers = await ApiClient.SendAsync<SsoProviderResponse[]>(HttpMethod.Get,
+            $"api/v{ApiSettings.Value.Version}/iam/auth/sso/providers", requiresAuthentication: false);
+        _providers = providers.Data ?? [];
+        StateHasChanged();
+    }
+
+    private SsoProviderResponse[] _providers = [];
     [SupplyParameterFromQuery(Name = "userId")] public string? UserId { get; set; }
     [SupplyParameterFromQuery(Name = "token")] public string? Token { get; set; }
     private string _password = string.Empty;
