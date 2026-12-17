@@ -86,7 +86,8 @@ These LlanSacco source rules were left out on purpose; a product that wants them
 - Unit of Work shape (UOW001 to UOW004: feature-specific repository interfaces, `...Repository` property names, no
   `new Repository<T>` in a Unit of Work): the template's Units of Work expose `IRepository<T>` properties and build
   them over the context, so these would reject the baseline.
-- Command and handler in one operation-named file (LAY001, LAY002): a layout choice of that product. One public type per
-  file is already enforced by `NamingConventionTests.Public_Top_Level_Types_Should_Have_One_Type_Per_File`.
+- Command and handler in one operation-named file (LAY001, LAY002): not enforced in 1.x, because the template groups
+  handlers by type. It is the planned target for 2.0, see [template-v2-roadmap.md](template-v2-roadmap.md). One public
+  type per file is already enforced by `NamingConventionTests.Public_Top_Level_Types_Should_Have_One_Type_Per_File`.
 - Retained records that may not be deleted (RET001): needs a product's reviewed record lifecycles.
 - Cache markers (CACHE001, CACHE002): enforced by the reflection tests in `ApplicationLayerTests`.
