@@ -1,4 +1,5 @@
 using ST.SharedKernel.Features.ControlPlane;
+using ST.SharedKernel.Features.IAM.Users.Authorization;
 using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using ST.Application.Features.Shared.Notifications.Contracts.Interfaces;
 using ST.Domain.Features.IAM.Users.Entities;
@@ -65,6 +66,9 @@ internal sealed class ClaimsService(
 
             if (sessionId.HasValue && sessionId.Value != Guid.Empty)
                 claims.Add(new("session_id", sessionId.Value.ToString()));
+
+            if (user.RequirePasswordChange)
+                claims.Add(new(IamClaimTypes.PasswordChangeRequired, "true"));
 
             if (user.RequiresAdministratorSetup)
                 return claims;

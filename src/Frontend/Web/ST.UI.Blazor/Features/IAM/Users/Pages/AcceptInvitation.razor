@@ -1,4 +1,5 @@
 @using ST.SharedKernel.Features.ControlPlane.Tenants.Dtos
+@using ST.SharedKernel.Features.Shared.Common.Enums
 @using ST.UI.Blazor.Features.IAM.Users.Implementations
 @using ST.UI.Blazor.Features.Shared.BackendApi
 @using ST.UI.Blazor.Features.Shared.BackendApi.Contracts.Interfaces
@@ -8,6 +9,7 @@
 @layout AuthLayout
 @rendermode InteractiveServer
 @inject IAuthSession AuthSession
+@inject IAuthService AuthService
 @inject IBackendApiClient ApiClient
 @inject IOptions<BackendApiSettings> ApiSettings
 
@@ -34,6 +36,20 @@
                     class="btn btn-st-primary"
                     disabled="@_busy"
                     @onclick="ContinueToSignInAsync">@UiLabels.TitleCase(AuthSession.IsAuthenticated ? "Sign out and sign in" : "Sign in")</button>
+        }
+        else if (_linkState == LinkState.Checking)
+        {
+            <p role="status"
+               aria-live="polite">Checking your invitation link...</p>
+        }
+        else if (_linkState == LinkState.Unusable)
+        {
+            <div class="form-stack">
+                <div role="alert"
+                     class="alert alert-danger">@_linkMessage</div>
+                <a class="btn btn-st-primary"
+                   href="/iam/sign-in">Back to sign in</a>
+            </div>
         }
         else
         {
@@ -98,10 +114,16 @@
     [SupplyParameterFromQuery(Name = "tenantId")] public Guid? TenantId { get; set; }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || TenantId is null) return;
+        if (!firstRender) return;
+        if (TenantId is null)
+        {
+            await CheckLinkAsync();
+            return;
+        }
         var selected = await WorkspaceSelection.GetAsync();
         if (selected?.TenantId == TenantId)
         {
+            await CheckLinkAsync();
             await LoadProvidersAsync();
             return;
         }
@@ -110,6 +132,31 @@
         await WorkspaceSelection.SetAsync(WorkspaceSelectionInfo.From(response.Data));
         Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
     }
+    private const string UnusableLinkMessage = "This invitation link is no longer valid. It may have expired, already been used, or your access may have been revoked. Ask your administrator to send a new invitation.";
+
+    private enum LinkState { Checking, Usable, Unusable }
+
+    private LinkState _linkState = LinkState.Checking;
+    private string _linkMessage = UnusableLinkMessage;
+
+    // Check the link before asking for a password, so a revoked or already used link is refused up front.
+    private async Task CheckLinkAsync()
+    {
+        if (string.IsNullOrWhiteSpace(UserId) || string.IsNullOrWhiteSpace(Token))
+        {
+            _linkState = LinkState.Unusable;
+            StateHasChanged();
+            return;
+        }
+
+        var response = await AuthService.ValidateInvitationAsync(new InspectAccountInvitationRequest(UserId, Token));
+
+        // Only the server's verdict that the link is unusable blocks the form. Outages and throttling fall through to the
+        // form, whose submit reports them, rather than wrongly calling a good link dead.
+        _linkState = !response.IsSuccess && response.Error?.Type == ErrorType.BusinessRule ? LinkState.Unusable : LinkState.Usable;
+        StateHasChanged();
+    }
+
     private async Task LoadProvidersAsync()
     {
         if (string.IsNullOrWhiteSpace(ApiSettings.Value.PublicBaseUrl) || string.IsNullOrWhiteSpace(UserId) || string.IsNullOrWhiteSpace(Token))

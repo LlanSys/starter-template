@@ -14,6 +14,7 @@ namespace ST.Infrastructure.Features.IAM.AspNetCoreIdentity.CommandHandlers;
 internal sealed class ChangePassword(
     UserManager<AppUser> userManager,
     ICurrentActorProvider actorProvider,
+    TimeProvider timeProvider,
     ILogger<ChangePassword> logger) : IRequestHandler<ChangePasswordCommand, AppResponse<bool>>
 {
     public async Task<AppResponse<bool>> Handle(ChangePasswordCommand command, CancellationToken cancellationToken)
@@ -27,6 +28,11 @@ internal sealed class ChangePassword(
             {
                 return AppResponses.Failure<bool>("Your account is not active or could not be found.");
             }
+
+            // Stage the completion before ChangePasswordAsync: Identity saves the new hash, the rotated security stamp and these
+            // fields in one update, and nothing is saved when the current or the new password is rejected. Clearing the flag
+            // lifts the password-change gate on the next request.
+            user.CompletePasswordChange(timeProvider.GetUtcNow(), user.Id);
 
             var result = await userManager.ChangePasswordAsync(user, command.Request.CurrentPassword, command.Request.NewPassword).ConfigureAwait(false);
 

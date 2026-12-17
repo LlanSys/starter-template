@@ -52,6 +52,8 @@ internal sealed class AuthSession(IAuthService authService, ITokenStorage storag
 
     public bool MfaEnrollmentRequired => CurrentUser?.MfaEnrollmentRequired == true;
 
+    public bool PasswordChangeRequired => CurrentUser?.PasswordChangeRequired == true;
+
     public async Task InitializeAsync()
     {
         if (IsInitialized)

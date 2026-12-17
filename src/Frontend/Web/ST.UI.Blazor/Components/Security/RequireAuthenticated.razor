@@ -46,6 +46,7 @@ else if (AuthSession.IsAuthenticated)
         _hasResolved = AuthSession.IsInitialized
             && AuthSession.IsAuthenticated
             && !AuthSession.MfaEnrollmentRequired
+            && !AuthSession.PasswordChangeRequired
             && AuthSession.CurrentUser?.AdministratorSetupRequired != true;
     }
 
@@ -72,7 +73,7 @@ else if (AuthSession.IsAuthenticated)
 
                 _hasError = true;
             }
-            else if (AuthSession.MfaEnrollmentRequired && !IsSecuritySetupPage())
+            else if ((AuthSession.MfaEnrollmentRequired || AuthSession.PasswordChangeRequired) && !IsSecuritySetupPage())
             {
                 Navigation.NavigateTo("/iam/security");
                 return;

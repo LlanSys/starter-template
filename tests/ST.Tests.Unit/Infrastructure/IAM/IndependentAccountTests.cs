@@ -39,6 +39,7 @@ using ST.Application.Features.IAM.Users.Contracts.Interfaces;
 using ST.Application.Features.Shared.Notifications.Contracts.Interfaces;
 using ST.Domain.Features.ControlPlane.Contracts;
 using ST.SharedKernel.Dtos.Common;
+using ST.SharedKernel.Features.IAM.Users.Authorization;
 using ST.SharedKernel.Features.Shared.Notifications.Dtos;
 using ST.Tests.Unit.TestFixtures;
 using StoredRefreshToken = ST.Domain.Features.IAM.Users.Entities.RefreshToken;
@@ -551,6 +552,90 @@ public sealed class IndependentAccountTests
     {
         return new(
         userId, new UpdateAdminUserRequest("edited", "edited@example.test", "Edited", "Person", null, roles ?? []), ActorId);
+    }
+
+    [Fact]
+    public async Task ChangingThePasswordEndsTheRequiredChangeAndAFailedChangeDoesNot()
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync();
+        user.IsActive = true;
+        user.RequirePasswordChange = true;
+        await fixture.Users.UpdateAsync(user);
+        var actor = Substitute.For<ICurrentActorProvider>();
+        actor.ActorId.Returns(user.Id);
+        var handler = new ChangePassword(fixture.Users, actor, TimeProvider.System, NullLogger<ChangePassword>.Instance);
+
+        var wrong = await handler.Handle(new ChangePasswordCommand(new ChangePasswordRequest("Wrong-password-1!", "ChosenPassword42!")), CancellationToken.None);
+
+        Assert.False(wrong.IsSuccess);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.True((await fixture.Users.FindByIdAsync(user.Id))!.RequirePasswordChange);
+
+        var changed = await handler.Handle(new ChangePasswordCommand(new ChangePasswordRequest(Password, "ChosenPassword42!")), CancellationToken.None);
+
+        Assert.True(changed.IsSuccess, changed.Message);
+        fixture.Context.ChangeTracker.Clear();
+        var persisted = (await fixture.Users.FindByIdAsync(user.Id))!;
+        Assert.False(persisted.RequirePasswordChange);
+        Assert.NotNull(persisted.PasswordLastChanged);
+        Assert.Equal(user.Id, persisted.UpdatedBy);
+        Assert.True(await fixture.Users.CheckPasswordAsync(persisted, "ChosenPassword42!"));
+        var claims = await new ClaimsService(fixture.Users, fixture.Roles, NullLogger<ClaimsService>.Instance, TimeProvider.System)
+            .GetUserClaimsAsync(persisted);
+        Assert.DoesNotContain(claims, claim => claim.Type == IamClaimTypes.PasswordChangeRequired);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SignInClaimsCarryThePasswordChangeRequirementOnlyWhileItIsSet(bool required)
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync();
+        user.RequirePasswordChange = required;
+
+        var claims = await new ClaimsService(fixture.Users, fixture.Roles, NullLogger<ClaimsService>.Instance, TimeProvider.System)
+            .GetUserClaimsAsync(user);
+
+        Assert.Equal(required, claims.Any(claim => claim.Type == IamClaimTypes.PasswordChangeRequired && claim.Value == "true"));
+    }
+
+    [Fact]
+    public async Task ResetLinkValidationAcceptsAGoodLinkAndRefusesEveryDeadOneWithTheSameAnswer()
+    {
+        using var fixture = new Fixture();
+        var user = await fixture.AddUserAsync();
+        user.IsActive = true;
+        await fixture.Users.UpdateAsync(user);
+        var handler = new ValidatePasswordResetLink(fixture.Users, fixture.Tenant);
+        var token = await fixture.Users.GeneratePasswordResetTokenAsync(user);
+
+        Assert.True((await Validate(handler, user.Email!, token)).IsSuccess);
+
+        var garbage = await Validate(handler, user.Email!, "not-a-token");
+        var unknown = await Validate(handler, "nobody@example.test", token);
+        Assert.False(garbage.IsSuccess);
+        Assert.False(unknown.IsSuccess);
+        Assert.Equal(garbage.Message, unknown.Message);
+
+        // Revoking access retires the link, and a link that was already used no longer verifies.
+        user.IsActive = false;
+        await fixture.Users.UpdateAsync(user);
+        var revoked = await Validate(handler, user.Email!, token);
+        Assert.False(revoked.IsSuccess);
+        Assert.Equal(garbage.Message, revoked.Message);
+
+        user.IsActive = true;
+        await fixture.Users.UpdateAsync(user);
+        Assert.True((await fixture.Reset.Handle(new ResetPasswordCommand(new ResetPasswordRequest(
+            user.Email!, "ChosenPassword42!", null, "ChosenPassword42!", token)), CancellationToken.None)).IsSuccess);
+        Assert.False((await Validate(handler, user.Email!, token)).IsSuccess);
+    }
+
+    private static Task<AppResponse<bool>> Validate(ValidatePasswordResetLink handler, string email, string token)
+    {
+        return handler.Handle(new ValidatePasswordResetLinkQuery(new ValidatePasswordResetLinkRequest(email, token)), CancellationToken.None);
     }
 
     [Fact]

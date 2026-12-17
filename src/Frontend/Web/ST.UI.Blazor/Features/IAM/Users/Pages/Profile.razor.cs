@@ -58,6 +58,13 @@ public partial class Profile
             return;
         }
 
+        if (AuthSession.PasswordChangeRequired)
+        {
+            Snackbar.Add("Change your password before you can manage your profile.", Severity.Warning);
+            Navigation.NavigateTo("/iam/security");
+            return;
+        }
+
         if (AuthSession.MfaEnrollmentRequired)
         {
             Snackbar.Add("Two-factor authentication setup is required before you can manage your profile.", Severity.Warning);

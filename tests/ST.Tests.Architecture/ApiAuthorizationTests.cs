@@ -54,6 +54,8 @@ public sealed class ApiAuthorizationTests
         "Logout",
         "RefreshToken",
         "ResetPassword",
+        "ValidatePasswordResetLink",
+        "ValidateInvitation",
         "SendEmailOtp",
         "VerifyEmailOtp",
         "VerifyPasswordResetOtp",

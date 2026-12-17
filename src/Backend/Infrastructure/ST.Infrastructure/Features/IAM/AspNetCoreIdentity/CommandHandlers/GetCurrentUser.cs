@@ -84,6 +84,7 @@ internal sealed class GetCurrentUser(
                 ProfilePictureUrlMapping.ToCurrentUserRoute(appUser.ProfilePictureUrl))
             {
                 AdministratorSetupRequired = appUser.RequiresAdministratorSetup,
+                PasswordChangeRequired = appUser.RequirePasswordChange,
                 SupportGrantId = supportId,
                 IsReadOnlySupport = support?.ReadOnly ?? false,
                 SupportExpiresAt = support?.ExpiresAt,
