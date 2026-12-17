@@ -17,6 +17,10 @@ internal sealed class TenantConnectionResolver(
     IOptions<DatabaseSettings> databaseSettings,
     IOptions<OrgSettings> hostSettings) : ITenantConnectionResolver
 {
+    // The resolver is scoped, and EF asks it at every connection open, so one request would query the control plane for
+    // each. A scope keeps the checked result for its own tenant; a refusal is never kept, and the next request looks again.
+    private (Guid TenantId, TenantDatabaseMetadata Metadata)? _checked;
+
     public async Task<string?> GetConnectionStringAsync(CancellationToken cancellationToken = default)
     {
         var metadata = await GetTenantMetadataAsync(cancellationToken).ConfigureAwait(false);
@@ -41,10 +45,22 @@ internal sealed class TenantConnectionResolver(
             return Task.FromResult<TenantDatabaseMetadata?>(null);
         }
 
-        return LoadTenantMetadataAsync(tenantId, cancellationToken);
+        if (_checked is { } known && known.TenantId == tenantId)
+        {
+            return Task.FromResult<TenantDatabaseMetadata?>(known.Metadata);
+        }
+
+        return LoadAndRememberAsync(tenantId, cancellationToken);
     }
 
-    private async Task<TenantDatabaseMetadata?> LoadTenantMetadataAsync(Guid tenantId, CancellationToken cancellationToken)
+    private async Task<TenantDatabaseMetadata?> LoadAndRememberAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var metadata = await LoadTenantMetadataAsync(tenantId, cancellationToken).ConfigureAwait(false);
+        _checked = (tenantId, metadata);
+        return metadata;
+    }
+
+    private async Task<TenantDatabaseMetadata> LoadTenantMetadataAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var controlPlane = scope.ServiceProvider.GetRequiredService<IControlPlaneUnitOfWork>();
