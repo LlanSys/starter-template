@@ -50,7 +50,7 @@ public abstract class BaseController : ControllerBase
 
             AddDiagnostics(validationProblemDetails, error);
 
-            return StatusCode(statusCode, validationProblemDetails);
+            return ProblemResult(statusCode, validationProblemDetails);
         }
 
         var problemDetails = new ProblemDetails
@@ -67,8 +67,11 @@ public abstract class BaseController : ControllerBase
 
         AddDiagnostics(problemDetails, error);
 
-        return StatusCode(statusCode, problemDetails);
+        return ProblemResult(statusCode, problemDetails);
     }
+
+    private static ObjectResult ProblemResult(int statusCode, ProblemDetails problem)
+        => new(problem) { StatusCode = statusCode, ContentTypes = { "application/problem+json" } };
 
     private static (int StatusCode, string Title) GetHttpMetadata(ErrorType type) =>
         type switch
