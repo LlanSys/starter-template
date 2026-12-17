@@ -245,6 +245,25 @@ public sealed class ApplicationLayerTests
     }
 
     [Fact]
+    public void Cache_Invalidating_Commands_Should_Declare_At_Least_One_Key()
+    {
+        // The interface members default to empty, so a command that implements the interface but
+        // declares neither key (or a differently named property) invalidates nothing.
+        var withoutKeys = Types.InAssembly(AssemblyReferences.Application)
+            .GetTypes()
+            .Where(t => !t.IsInterface && ImplementsInterface(t, "ST.Application.Contracts.Interfaces.Common.ICacheInvalidatorRequest"))
+            .Where(t => !t.GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)
+                .Any(p => p.Name.EndsWith("GroupVersionKeysToInvalidate", StringComparison.Ordinal) ||
+                          p.Name.EndsWith("DirectInvalidationKeys", StringComparison.Ordinal)))
+            .Select(t => t.FullName)
+            .ToList();
+
+        withoutKeys.Should().BeEmpty(
+            because: "a command that implements ICacheInvalidatorRequest must declare GroupVersionKeysToInvalidate or DirectInvalidationKeys; otherwise use INoCacheInvalidation. Found: {0}",
+            string.Join(", ", withoutKeys));
+    }
+
+    [Fact]
     public void Iam_Application_Artifacts_Should_Reside_In_Approved_Features()
     {
         var applicationRoot = Path.Combine(
