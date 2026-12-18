@@ -29,7 +29,7 @@ internal sealed class GetPaymentHistoryHandler(ISharedUnitOfWork sharedUnitOfWor
             (!request.EndDate.HasValue || record.CreatedAt <= request.EndDate.Value) &&
             (!request.Status.HasValue || record.Status == request.Status.Value);
 
-        // Search ignores case on every provider; a plain Contains follows the column collation and misses rows on PostgreSQL.
+        // Search ignores case on every provider; a plain Contains follows the column collation and misses rows on case-sensitive providers.
         IQueryable<PaymentRecord> ApplyFilters(IQueryable<PaymentRecord> query)
         {
             query = query.Where(filterExpression);

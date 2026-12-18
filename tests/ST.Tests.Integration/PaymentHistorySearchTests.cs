@@ -15,8 +15,8 @@ using ST.Tests.Integration.TestFixtures;
 namespace ST.Tests.Integration;
 
 /// <summary>
-/// The payment history search ignores case and treats typed wildcards literally on every provider. PostgreSQL compares
-/// text case-sensitively, so a plain <c>Contains</c> there misses rows that SQL Server finds.
+/// The payment history search ignores case and treats typed wildcards literally on every provider. Some providers compare
+/// text case-sensitively, so a plain <c>Contains</c> there misses rows that others find.
 /// </summary>
 public abstract class PaymentHistorySearchTests<TFixture>(TFixture fixture) : IClassFixture<TFixture>, IAsyncLifetime
     where TFixture : DbFixture
