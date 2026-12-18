@@ -130,9 +130,9 @@ internal sealed class RefreshToken(
                 await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
                 {
                     await iamUnitOfWork.TokenRepository.RevokeRefreshTokenAsync(storedRefreshToken, "Token expired").ConfigureAwait(false);
-                    await iamUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
                     return true;
-                }, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
 
                 return AppResponses.Failure<RefreshTokenResponse>("Refresh token has expired");
             }
@@ -149,9 +149,9 @@ internal sealed class RefreshToken(
                 await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
                 {
                     await iamUnitOfWork.TokenRepository.RevokeAllUserTokensAsync(userId, "Token reuse detected").ConfigureAwait(false);
-                    await iamUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
                     return true;
-                }, cancellationToken: cancellationToken).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
 
                 return AppResponses.Failure<RefreshTokenResponse>("Refresh token has already been used");
             }
