@@ -49,6 +49,15 @@ try
     Log.Information("Starting application");
 
     var builder = WebApplication.CreateBuilder(args);
+
+    // Validate every service registration when the host starts, in every environment, so a missing
+    // dependency stops deployment at boot instead of failing a request later. Scope validation (a singleton
+    // holding a scoped service) runs in Development only.
+    builder.Host.UseDefaultServiceProvider((context, options) =>
+    {
+        options.ValidateOnBuild = true;
+        options.ValidateScopes = context.HostingEnvironment.IsDevelopment();
+    });
     ConfigurePlatformAssignedPort(builder.WebHost);
 
     // ── Key Vault — production secrets ────────────────────────────────────────

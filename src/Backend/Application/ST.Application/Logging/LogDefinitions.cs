@@ -50,6 +50,12 @@ internal static partial class LogDefinitions
     [LoggerMessage(EventId = 2320, Level = LogLevel.Error, Message = "Failed to publish integration event for AppUser {UserId}")]
     public static partial void LogAppUserCreatedIntegrationPublishFailed(ILogger logger, string userId, Exception ex);
 
+    [LoggerMessage(EventId = 2336, Level = LogLevel.Information, Message = "Email OTP for {Purpose} to {UserId} staged to send after the transaction commits")]
+    public static partial void LogEmailOtpStaged(ILogger logger, string purpose, string userId);
+
+    [LoggerMessage(EventId = 2337, Level = LogLevel.Warning, Message = "Email OTP for {Purpose} to {UserId} was not sent: a transaction is open and messaging is switched off")]
+    public static partial void LogEmailOtpNotStaged(ILogger logger, string purpose, string userId);
+
     [LoggerMessage(EventId = 2321, Level = LogLevel.Information, Message = "Email OTP delivered for {Purpose} to {UserId}")]
     public static partial void LogEmailOtpDelivered(ILogger logger, string purpose, string userId);
 

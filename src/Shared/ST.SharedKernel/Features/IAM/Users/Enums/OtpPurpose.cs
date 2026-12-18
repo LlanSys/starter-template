@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace ST.Domain.Features.IAM.Users.Enums;
+namespace ST.SharedKernel.Features.IAM.Users.Enums;
 
 public enum OtpPurpose
 {

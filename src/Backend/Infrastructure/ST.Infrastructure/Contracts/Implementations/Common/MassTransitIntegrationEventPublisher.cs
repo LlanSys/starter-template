@@ -16,6 +16,8 @@ internal sealed class MassTransitIntegrationEventPublisher(
     Bind<IBus, IClientFactory> clientFactory,
     IServiceProvider services) : IIntegrationEventPublisher
 {
+    public bool IsDurable => true;
+
     public async Task PublishAsync<TIntegrationEvent>(
         TIntegrationEvent integrationEvent,
         CancellationToken cancellationToken = default)

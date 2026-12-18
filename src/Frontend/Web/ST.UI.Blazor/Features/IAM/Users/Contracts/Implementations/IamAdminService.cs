@@ -32,7 +32,8 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
             EndpointFormatter.Format(_apiSettings.Endpoints.Iam.Admin.Users, _apiSettings.Version),
             request,
             unavailableMessage: "The IAM administration service is unavailable. Please try again.",
-            timeoutMessage: "The IAM administration service timed out. Please try again.");
+            timeoutMessage: "The IAM administration service timed out. Please try again.",
+            allowTransportRetries: false);
 
     public Task<AppResponse<AdminUserListResponse>> UpdateUserAsync(string userId, UpdateAdminUserRequest request)
         => apiClient.SendAsync<AdminUserListResponse>(
@@ -49,7 +50,8 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
         => apiClient.SendAsync<bool>(HttpMethod.Post,
             EndpointFormatter.Format(_apiSettings.Endpoints.Iam.Admin.UserInvite, _apiSettings.Version,
                 new Dictionary<string, string> { ["userId"] = userId }),
-            unavailableMessage: "Invitation delivery is unavailable. Please try again.");
+            unavailableMessage: "Invitation delivery is unavailable. Please try again.",
+        allowTransportRetries: false);
 
     public Task<AppResponse<bool>> ActivateUserAsync(string userId)
         => apiClient.SendAsync<bool>(
@@ -124,7 +126,8 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
             EndpointFormatter.Format(_apiSettings.Endpoints.Iam.Admin.Roles, _apiSettings.Version),
             request,
             unavailableMessage: "The IAM administration service is unavailable. Please try again.",
-            timeoutMessage: "The IAM administration service timed out. Please try again.");
+            timeoutMessage: "The IAM administration service timed out. Please try again.",
+            allowTransportRetries: false);
 
     public Task<AppResponse<AdminRoleListResponse>> UpdateRoleAsync(string roleId, UpdateRoleRequest request)
         => apiClient.SendAsync<AdminRoleListResponse>(
@@ -205,7 +208,8 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
                 new Dictionary<string, string> { ["catalogType"] = catalogType }),
             request,
             unavailableMessage: "The IAM reference-catalog service is unavailable. Please try again.",
-            timeoutMessage: "The IAM reference-catalog service timed out. Please try again.");
+            timeoutMessage: "The IAM reference-catalog service timed out. Please try again.",
+            allowTransportRetries: false);
 
     public Task<AppResponse<ReferenceCatalogItemResponse>> UpdateReferenceCatalogItemAsync(string catalogType, Guid id, ReferenceCatalogItemRequest request)
         => apiClient.SendAsync<ReferenceCatalogItemResponse>(
@@ -244,7 +248,8 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
             EndpointFormatter.Format(_apiSettings.Endpoints.Iam.Admin.PermissionCreate, _apiSettings.Version),
             request,
             unavailableMessage: "The IAM administration service is unavailable. Please try again.",
-            timeoutMessage: "The IAM administration service timed out. Please try again.");
+            timeoutMessage: "The IAM administration service timed out. Please try again.",
+            allowTransportRetries: false);
 
     public Task<AppResponse<PermissionResponse>> UpdatePermissionAsync(Guid permissionId, UpdatePermissionRequest request)
         => apiClient.SendAsync<PermissionResponse>(
@@ -304,7 +309,8 @@ internal sealed class IamAdminService(IBackendApiClient apiClient, IOptions<Back
             EndpointFormatter.Format(_apiSettings.Endpoints.Iam.Admin.MenuCreate, _apiSettings.Version),
             request,
             unavailableMessage: "The IAM administration service is unavailable. Please try again.",
-            timeoutMessage: "The IAM administration service timed out. Please try again.");
+            timeoutMessage: "The IAM administration service timed out. Please try again.",
+            allowTransportRetries: false);
 
     public Task<AppResponse<MenuResponse>> UpdateMenuAsync(Guid menuId, UpdateMenuRequest request)
         => apiClient.SendAsync<MenuResponse>(

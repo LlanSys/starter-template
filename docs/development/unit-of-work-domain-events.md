@@ -1,6 +1,6 @@
 # Unit of work and domain events: comparison with LlanSacco, and a recommendation
 
-Analysis only; `BaseUnitOfWork` is unchanged. Written for the pre-freeze batch 3 decision.
+Written for the pre-freeze batch 3 decision. **Status (batch 5):** step 1 below is done: the retry path of `BaseUnitOfWork` disposes the failed attempt's transaction before the delay, passes the cancellation token through, logs a failed rollback and keeps the original error, clears the context's event buffer (`IDomainEventBuffer`) and validates its arguments (`BaseUnitOfWorkRetryTests`). Dispatch stays inside the transaction. `EmailOtpRequestedEventHandler` no longer mails inside a transaction: it stages `EmailOtpRequestedIntegrationEvent` for `EmailOtpRequestedConsumer` (`HasActiveTransaction`).
 
 ## What differs
 

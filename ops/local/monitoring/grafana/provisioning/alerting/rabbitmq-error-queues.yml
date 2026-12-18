@@ -1,0 +1,47 @@
+apiVersion: 1
+
+# A message in a MassTransit "<queue>_error" queue failed every retry and needs a person: inspect it
+# in the RabbitMQ management UI, fix the cause, then move it back to "<queue>" to replay it.
+groups:
+  - orgId: 1
+    name: rabbitmq-error-queues
+    folder: StarterTemplate
+    interval: 30s
+    rules:
+      - uid: rabbitmq-error-queue-has-messages
+        title: RabbitMQ error queue has messages
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.queue }} holds {{ $values.B.Value }} failed message(s)."
+          description: >-
+            A consumer gave up on these messages after every retry. Open the RabbitMQ management UI,
+            inspect the queue (Get messages; the MT-Fault-* headers hold the error), fix the cause,
+            then use Move messages to send them back to the source queue.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: startertemplate-prometheus
+            model:
+              refId: A
+              expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".+_error"})
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }

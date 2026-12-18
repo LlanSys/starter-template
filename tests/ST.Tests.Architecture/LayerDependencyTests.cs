@@ -16,7 +16,7 @@ public sealed class LayerDependencyTests
     {
         { "ST.Domain", [] },
         { "ST.SharedKernel", [] },
-        { "ST.SharedKernel.Validation", ["ST.Domain", "ST.SharedKernel"] },
+        { "ST.SharedKernel.Validation", ["ST.SharedKernel"] },
         { "ST.Application", ["ST.Domain", "ST.SharedKernel", "ST.SharedKernel.Validation"] },
         { "ST.Persistence", ["ST.Domain"] },
         {

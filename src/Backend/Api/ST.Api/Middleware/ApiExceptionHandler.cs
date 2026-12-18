@@ -16,7 +16,7 @@ using FluentValidationValidationException = FluentValidation.ValidationException
 
 namespace ST.Api.Middleware;
 
-internal sealed class ApiExceptionHandler : IExceptionHandler
+internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -69,20 +69,20 @@ internal sealed class ApiExceptionHandler : IExceptionHandler
             case ServiceUnavailableException:
                 status = (int)HttpStatusCode.ServiceUnavailable;
                 title = "Service Unavailable";
-                detail = exception.Message;
+                detail = "The requested operation could not be completed.";
                 break;
 
             case ResourceNotFoundException:
             case KeyNotFoundException:
                 status = (int)HttpStatusCode.NotFound;
                 title = "Resource Not Found";
-                detail = exception.Message;
+                detail = "The requested operation could not be completed.";
                 break;
 
             case DataAnnotationsValidationException validationException:
                 status = (int)HttpStatusCode.UnprocessableEntity;
                 title = "Validation Error";
-                detail = validationException.ValidationResult?.ErrorMessage ?? exception.Message;
+                detail = "One or more validation errors occurred.";
 
                 var errors = new Dictionary<string, string[]>();
                 foreach (var memberName in validationException.ValidationResult?.MemberNames ?? [])
@@ -110,17 +110,13 @@ internal sealed class ApiExceptionHandler : IExceptionHandler
             case CreatingDuplicateException:
                 status = StatusCodes.Status409Conflict;
                 title = "Conflict";
-                detail = string.IsNullOrWhiteSpace(exception.Message)
-                    ? "A resource with the same identifier already exists."
-                    : exception.Message;
-                problemDetails.Extensions["code"] = ErrorCodes.Conflict;
+                detail = "A resource with the same identifier already exists.";
                 break;
 
             case DbUpdateConcurrencyException:
                 status = StatusCodes.Status409Conflict;
                 title = "Conflict";
                 detail = "Someone else changed this record while you were saving it. Reload and try again.";
-                problemDetails.Extensions["code"] = ErrorCodes.Conflict;
                 break;
 
             case DomainException:
@@ -128,13 +124,13 @@ internal sealed class ApiExceptionHandler : IExceptionHandler
             case FormatException:
                 status = (int)HttpStatusCode.BadRequest;
                 title = "Bad Request";
-                detail = exception.Message;
+                detail = "The requested operation could not be completed.";
                 break;
 
             case CustomException customException:
                 status = (int)customException.StatusCode;
                 title = customException.StatusCode.ToString();
-                detail = customException.Message;
+                detail = "The requested operation could not be completed.";
 
                 if (customException.ErrorMessages is { Count: > 0 })
                 {
@@ -168,13 +164,37 @@ internal sealed class ApiExceptionHandler : IExceptionHandler
         problemDetails.Detail = detail;
         problemDetails.Type = $"https://httpstatuses.com/{status}";
         problemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
+        problemDetails.Extensions["code"] = CodeFor(status);
+
+        if (status >= StatusCodes.Status500InternalServerError)
+        {
+            LogServerError(logger, httpContext.TraceIdentifier, exception);
+        }
 
         httpContext.Response.StatusCode = problemDetails.Status.Value;
 
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await httpContext.Response.WriteAsJsonAsync(
+            problemDetails,
+            options: null,
+            contentType: "application/problem+json",
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return true;
     }
 
+    /// <summary>The machine-readable code a client reads from the problem body, from the response status.</summary>
+    internal static string CodeFor(int status) => status switch
+    {
+        StatusCodes.Status401Unauthorized => ErrorCodes.Unauthorized,
+        StatusCodes.Status403Forbidden => ErrorCodes.Forbidden,
+        StatusCodes.Status404NotFound => ErrorCodes.NotFound,
+        StatusCodes.Status409Conflict => ErrorCodes.Conflict,
+        StatusCodes.Status400BadRequest or StatusCodes.Status422UnprocessableEntity => ErrorCodes.Validation,
+        StatusCodes.Status503ServiceUnavailable or StatusCodes.Status504GatewayTimeout => ErrorCodes.DependencyUnavailable,
+        _ => ErrorCodes.Unexpected
+    };
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Request failed with trace identifier {TraceId}")]
+    private static partial void LogServerError(ILogger logger, string traceId, Exception exception);
 
 }

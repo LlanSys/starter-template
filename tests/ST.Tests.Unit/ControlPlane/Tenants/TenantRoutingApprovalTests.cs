@@ -42,11 +42,17 @@ public sealed class TenantRoutingApprovalTests
         var encryption = Substitute.For<IEncryptionService>();
         encryption.Decrypt("encrypted-database").Returns("test-connection");
         using var provider = CreateServices(tenant.Id, uow, encryption);
-        var resolver = provider.GetRequiredService<ITenantConnectionResolver>();
+        using var request = provider.CreateScope();
+        var resolver = request.ServiceProvider.GetRequiredService<ITenantConnectionResolver>();
         Assert.Equal("test-connection", await resolver.GetConnectionStringAsync());
+
+        // A scope (one request) keeps the checked route, so the request already running finishes. The next one is refused.
         tenant.Suspend();
-        await Assert.ThrowsAsync<TenantNotResolvedException>(() => resolver.GetConnectionStringAsync());
-        await Assert.ThrowsAsync<TenantNotResolvedException>(() => resolver.GetDatabaseProviderAsync());
+        Assert.Equal("test-connection", await resolver.GetConnectionStringAsync());
+        using var next = provider.CreateScope();
+        var later = next.ServiceProvider.GetRequiredService<ITenantConnectionResolver>();
+        await Assert.ThrowsAsync<TenantNotResolvedException>(() => later.GetConnectionStringAsync());
+        await Assert.ThrowsAsync<TenantNotResolvedException>(() => later.GetDatabaseProviderAsync());
         encryption.Received(1).Decrypt("encrypted-database");
     }
 

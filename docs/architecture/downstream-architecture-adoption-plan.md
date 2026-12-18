@@ -126,7 +126,7 @@ Where products eventually integrate, agree on a versioned API or event and keep 
 | Project | Direct references |
 | --- | --- |
 | Domain; SharedKernel | None |
-| SharedKernel.Validation | Domain, SharedKernel |
+| SharedKernel.Validation | SharedKernel |
 | Application | Domain, SharedKernel, SharedKernel.Validation |
 | Persistence | Domain |
 | Infrastructure | Application, Persistence |

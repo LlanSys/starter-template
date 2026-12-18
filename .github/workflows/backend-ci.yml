@@ -75,8 +75,10 @@ jobs:
       - name: Build API
         run: dotnet build src/Backend/Api/ST.Api/ST.Api.csproj --configuration Release --no-restore
 
+      # A hung test host must fail the run with a dump, not hold the runner until the 6-hour limit.
       - name: Run unit tests
-        run: dotnet test tests/ST.Tests.Unit/ST.Tests.Unit.csproj --configuration Release --no-restore --logger trx
+        timeout-minutes: 20
+        run: dotnet test tests/ST.Tests.Unit/ST.Tests.Unit.csproj --configuration Release --no-restore --logger trx --blame-crash --blame-hang --blame-hang-timeout 5m
 
       # Falls back to the runner's Docker when Testcontainers Cloud cannot run containers (for example, no minutes left).
       - name: Use Testcontainers Cloud when available
@@ -85,5 +87,7 @@ jobs:
         with:
           token: ${{ secrets.TC_CLOUD_TOKEN }}
 
+      # Integration tests start database containers, so a single test may take minutes; 15 minutes without progress is a hang.
       - name: Run integration tests
-        run: dotnet test tests/ST.Tests.Integration/ST.Tests.Integration.csproj --configuration Release --no-restore --logger trx
+        timeout-minutes: 45
+        run: dotnet test tests/ST.Tests.Integration/ST.Tests.Integration.csproj --configuration Release --no-restore --logger trx --blame-crash --blame-hang --blame-hang-timeout 15m

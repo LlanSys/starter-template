@@ -64,7 +64,13 @@
 }
 
 @code {
+    /// <summary>Where an expired session goes. Defaults to <c>SessionLifecycle:SignInPath</c>.</summary>
+    [Parameter]
+    public string? SignInPath { get; set; }
+
     private SessionLifecycleSettings Settings => SessionLifecycleOptions.Value;
+
+    private string ResolvedSignInPath => string.IsNullOrWhiteSpace(SignInPath) ? Settings.SignInPath : SignInPath;
 
     private DateTimeOffset _lastActivityUtc;
     private DateTimeOffset _lastKeepAliveUtc;
@@ -273,8 +279,9 @@
 
     private Task RedirectToSignInAsync()
     {
-        var separator = Settings.SignInPath.Contains('?', StringComparison.Ordinal) ? '&' : '?';
-        Navigation.NavigateTo($"{Settings.SignInPath}{separator}sessionExpired=true", forceLoad: true);
+        var path = ResolvedSignInPath;
+        var separator = path.Contains('?', StringComparison.Ordinal) ? '&' : '?';
+        Navigation.NavigateTo($"{path}{separator}sessionExpired=true", forceLoad: true);
         return Task.CompletedTask;
     }
 

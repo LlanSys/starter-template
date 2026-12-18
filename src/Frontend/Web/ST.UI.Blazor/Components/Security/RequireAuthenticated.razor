@@ -3,6 +3,7 @@
 @inject IAuthSession AuthSession
 @inject NavigationManager Navigation
 @inject ILogger<RequireAuthenticated> Logger
+@inject IOptions<SessionLifecycleSettings> SessionLifecycleOptions
 
 @if (!_hasResolved)
 {
@@ -14,7 +15,7 @@ else if (_hasError)
               Variant="Variant.Outlined"
               Class="session-alert">
         @_errorMessage
-        <MudButton Href="/iam/sign-in"
+        <MudButton Href="@ResolvedSignInPath"
                    Variant="Variant.Filled"
                    Size="Size.Small"
                    Color="Color.Primary"
@@ -35,6 +36,14 @@ else if (AuthSession.IsAuthenticated)
 
     [Parameter]
     public bool RedirectToLogin { get; set; } = true;
+
+    /// <summary>Where an unauthenticated visitor goes. Defaults to <c>SessionLifecycle:SignInPath</c>.</summary>
+    [Parameter]
+    public string? SignInPath { get; set; }
+
+    private string ResolvedSignInPath => string.IsNullOrWhiteSpace(SignInPath)
+        ? SessionLifecycleOptions.Value.SignInPath
+        : SignInPath;
 
     private bool _hasResolved;
     private bool _hasError;
@@ -67,7 +76,7 @@ else if (AuthSession.IsAuthenticated)
 
                 if (RedirectToLogin)
                 {
-                    Navigation.NavigateTo("/iam/sign-in");
+                    Navigation.NavigateTo(ResolvedSignInPath);
                     return;
                 }
 

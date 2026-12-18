@@ -91,6 +91,45 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
     }
 
     [Fact]
+    public async Task AUserRegistersAPasskeyThroughTheApiAndSignsInWithIt()
+    {
+        var tenant = Guid.CreateVersion7();
+        await factory.RegisterTenantAsync(tenant);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<IWorkspaceTenantOverride>().TenantId = tenant;
+        var settings = services.GetRequiredService<IOptions<PasskeySettings>>().Value;
+        var owner = await CreateUserAsync(services, tenant, "passkey-register");
+        using var client = await SignedInClientAsync(services, owner);
+        using var touchOnly = new SoftwarePasskey { VerifiesUser = false };
+        using var passkey = new SoftwarePasskey();
+
+        // A key that only proves presence is refused: the registration options require user verification.
+        var refusedOptions = await RegistrationOptionsAsync(client);
+        using var refused = await client.PostAsJsonAsync(
+            $"{Auth}/passkey/register",
+            new RegisterPasskeyRequest(touchOnly.Register(refusedOptions, settings.Origins.First())));
+
+        Assert.False(refused.IsSuccessStatusCode);
+        Assert.Empty(await ListAsync(client));
+
+        var options = await RegistrationOptionsAsync(client);
+        using var registered = await client.PostAsJsonAsync(
+            $"{Auth}/passkey/register",
+            new RegisterPasskeyRequest(passkey.Register(options, settings.Origins.First())));
+
+        Assert.Equal(HttpStatusCode.OK, registered.StatusCode);
+        Assert.True((await registered.Content.ReadFromJsonAsync<AppResponse<bool>>())!.IsSuccess);
+        var listed = Assert.Single(await ListAsync(client));
+        Assert.Equal(settings.ServerDomain, listed.Domain, StringComparer.OrdinalIgnoreCase);
+        Assert.True(listed.IsUsableHere);
+
+        await using var unlimited = WithoutRateLimiting();
+        using var anonymous = Anonymous(unlimited, tenant);
+        Assert.Equal(owner.Id, await SignInAsync(unlimited, anonymous, null, owner, passkey, 1));
+    }
+
+    [Fact]
     public async Task TypedUserNameOrEmailFindsThePasskeyOwnerAndAUserNameWinsOverAnotherAccountsEmail()
     {
         var tenant = Guid.CreateVersion7();
@@ -248,6 +287,14 @@ public sealed class PasskeyManagementTests(StarterTemplateWebApplicationFactory 
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    private static async Task<JsonElement> RegistrationOptionsAsync(HttpClient client)
+    {
+        using var response = await client.PostAsync($"{Auth}/passkey/register/options", null);
+        var body = await response.Content.ReadFromJsonAsync<AppResponse<JsonElement>>();
+        Assert.True(body!.IsSuccess, body.Message);
+        return body.Data;
     }
 
     private static async Task<IReadOnlyList<PasskeyResponse>> ListAsync(HttpClient client)

@@ -12,7 +12,8 @@ internal interface IBackendApiClient
         string? unavailableMessage = null,
         string? timeoutMessage = null,
         CancellationToken cancellationToken = default,
-        bool includeWorkspaceSelector = true);
+        bool includeWorkspaceSelector = true,
+        bool allowTransportRetries = true);
 
     Task<AppResponse<T>> SendMultipartAsync<T>(
         string endpoint,

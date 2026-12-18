@@ -1,5 +1,5 @@
 using ST.SharedKernel.Features.IAM.Users.Dtos;
-using ST.Domain.Features.IAM.Users.Enums;
+using ST.SharedKernel.Features.IAM.Users.Enums;
 using ST.SharedKernel.Validation.Validators.Common;
 using FluentValidation;
 using System;

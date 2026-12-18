@@ -4,6 +4,7 @@ using ST.Application.Features.IAM.Users.Commands;
 using ST.Application.Utilities;
 using ST.Domain.Features.IAM.Users.Entities;
 using ST.Domain.Features.IAM.Users.Enums;
+using ST.SharedKernel.Features.IAM.Users.Enums;
 using ST.Domain.Features.IAM.Users.Events;
 using ST.Infrastructure.Features.IAM.Users.Contracts.Implementations.Services;
 using ST.Infrastructure.Logging;

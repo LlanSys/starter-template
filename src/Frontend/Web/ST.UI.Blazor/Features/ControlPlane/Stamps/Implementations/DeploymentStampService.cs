@@ -42,7 +42,8 @@ internal class DeploymentStampService(IBackendApiClient client) : IDeploymentSta
             request: request,
             requiresAuthentication: true,
             unavailableMessage: "Unable to create deployment stamp.",
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false);
     }
 
     public async Task<AppResponse<DeploymentStampResponse>> UpdateAsync(Guid id, UpdateDeploymentStampRequest request, CancellationToken cancellationToken = default)

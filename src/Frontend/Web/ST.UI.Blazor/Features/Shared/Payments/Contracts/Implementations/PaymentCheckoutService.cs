@@ -27,7 +27,8 @@ internal sealed class PaymentCheckoutService(
             request,
             unavailableMessage: "The payment service is unavailable. Please try again.",
             timeoutMessage: "The payment service timed out. Please try again.",
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false);
     }
 
     public Task<AppResponse<PaymentStatusResponse>> GetStatusAsync(
@@ -99,7 +100,8 @@ internal sealed class PaymentCheckoutService(
             EndpointFormatter.Format(_apiSettings.Endpoints.Shared.Payments.RegisterMpesaC2BUrls, _apiSettings.Version),
             unavailableMessage: "The payment service is unavailable. Please try again.",
             timeoutMessage: "The payment service timed out. Please try again.",
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false);
     }
 
     public Task<AppResponse<string>> SimulateMpesaC2BAsync(
@@ -114,6 +116,7 @@ internal sealed class PaymentCheckoutService(
             request,
             unavailableMessage: "The payment service is unavailable. Please try again.",
             timeoutMessage: "The payment service timed out. Please try again.",
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            allowTransportRetries: false);
     }
 }

@@ -208,6 +208,8 @@ The full app deployment is for deployability confidence and local smoke tests. F
 | Mailpit | `http://localhost:8030` | Captured email UI |
 | Mailpit SMTP | `localhost:1025` | Local-only capture relay used by `EmailSettings:Provider=LocalMailpit` |
 | Seq | `http://localhost:5344` | Structured logs, optional profile |
+| Grafana | `http://localhost:3300` | Error-queue alerts, `observability` profile; sign in as `admin` / `GRAFANA_ADMIN_PASSWORD` |
+| Prometheus | `http://localhost:9400` | RabbitMQ per-queue metrics, `observability` profile |
 | Azurite Blob | `http://localhost:10020` | Storage emulator, optional profile |
 | SQL Server | `localhost,14335` | Containerized database, optional profile |
 | Containerized API | `http://localhost:8180` | Optional local deployment profile |
@@ -234,6 +236,10 @@ docker compose --env-file ops/local/.env -f ops/local/docker-compose.yml -f ops/
 
 The repository stop script deliberately exposes no volume-deletion option. It cannot prevent a developer from invoking Docker directly, so do not run `docker compose down -v` unless local RabbitMQ, Redis, SQL, Seq, and Azurite data should be permanently deleted.
 
+## Error-queue alerting
+
+With the `observability` profile (started with Seq), Prometheus collects RabbitMQ per-queue counts (`/metrics/detailed?family=queue_coarse_metrics`) and Grafana evaluates the provisioned rule *RabbitMQ error queue has messages*. A MassTransit `*_error` queue holds a message that failed every retry; once one has held a message for a minute, Grafana emails `GRAFANA_ALERT_EMAIL` (default `ops@startertemplate.local`), which arrives in Mailpit locally. To replay a message, open the RabbitMQ management UI, inspect it (the `MT-Fault-*` headers hold the error), fix the cause, then use *Move messages* (the shovel plugin) to send it back to its source queue. The configuration lives in `ops/local/monitoring/` and `ops/local/rabbitmq/enabled_plugins`.
+
 ## RabbitMQ Outbox Certification
 
 Run the real RabbitMQ round-trip test from the repository root:
@@ -241,6 +247,8 @@ Run the real RabbitMQ round-trip test from the repository root:
 ```powershell
 ./scripts/test-local-messaging.ps1
 ```
+
+The script checks the local endpoints, starts RabbitMQ and asks Compose which host port it got. Pass `-SkipStart` when RabbitMQ is already running.
 
 The script reads generated RabbitMQ credentials from the ignored local environment file without printing them, ensures RabbitMQ is healthy, and runs the `ExternalRabbitMq` integration test. The test:
 

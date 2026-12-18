@@ -70,6 +70,7 @@ Rules for new code:
 - Put provider-specific `using` directives, exception filters (`SqlException`, `PostgresException`) and package references inside markers.
 - Compare provider names with `ST.Domain.Shared.DatabaseProviders` and `DatabaseSettings.Is(...)`. `DatabaseSettings.EnsureSupported()` makes startup fail when configuration names a provider the build doesn't contain.
 - Give a new provider-specific file a provider name that matches the manifest globs, such as `*SqlServer*.cs` or `*PostgreSql*.cs`, or add its path to the manifest.
+- A provider name in a shared file, even in a comment, fails the leftover scan. `ProviderMarkerGuardrailTests.ProviderNamesAreMarkedOrInProviderFiles` applies the same scan in the architecture run, so it fails locally and in the pre-commit hook instead of only in the fork check. Write provider-neutral comments ("case-sensitive providers") or wrap the line in markers.
 - Keep Markdown prose neutral where possible. Mark provider-specific doc sections with `<!-- <db:X> -->`. Markdown is not part of the leftover scan.
 
 ### Guardrails in the template

@@ -40,14 +40,15 @@ internal sealed class Logout(
                     await sessionService.RevokeSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
                 }
 
+                // Revoking a user's tokens must finish even when the client disconnects: the user believes they are signed out.
                 await iamUnitOfWork.ExecuteInTransactionWithRetryAsync(async () =>
                 {
                     await iamUnitOfWork.TokenRepository
                         .RevokeAllUserTokensAsync(userId, "User signed out", httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString())
                         .ConfigureAwait(false);
-                    await iamUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
+                    await iamUnitOfWork.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
                     return true;
-                }).ConfigureAwait(false);
+                }, cancellationToken: CancellationToken.None).ConfigureAwait(false);
 
                 await publisher.Publish(new UserLogoutEvent(userId, sessionId, timeProvider.GetUtcNow()), cancellationToken).ConfigureAwait(false);
             }
