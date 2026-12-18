@@ -104,8 +104,9 @@ public abstract class BaseController : ControllerBase
                 (StatusCodes.Status500InternalServerError, "Internal server error")
         };
 
+    // The type URI names no product, so a renamed clone never carries a stale prefix. Error codes are ASCII machine keys.
     private static string ToProblemType(string code) =>
-        $"urn:bt:problem:{code.ToLowerInvariant().Replace('_', '-')}";
+        $"urn:problem:{code.Trim().ToLowerInvariant().Replace('_', '-')}";
 
     private void AddDiagnostics(ProblemDetails problem, AppError error)
     {

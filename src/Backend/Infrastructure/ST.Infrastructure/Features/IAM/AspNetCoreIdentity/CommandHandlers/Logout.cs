@@ -47,7 +47,7 @@ internal sealed class Logout(
                         .ConfigureAwait(false);
                     await iamUnitOfWork.CompleteAsync(cancellationToken).ConfigureAwait(false);
                     return true;
-                }).ConfigureAwait(false);
+                }, cancellationToken: cancellationToken).ConfigureAwait(false);
 
                 await publisher.Publish(new UserLogoutEvent(userId, sessionId, timeProvider.GetUtcNow()), cancellationToken).ConfigureAwait(false);
             }

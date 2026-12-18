@@ -97,6 +97,137 @@ public sealed partial class ProviderMarkerGuardrailTests
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
+    /// <summary>
+    /// Mirrors the leftover scan of scripts/select-database-provider.ps1 so a provider name in a shared file fails here,
+    /// in the architecture run, instead of only in the fork check: a line naming a provider (the manifest's
+    /// <c>leftoverPattern</c>) must sit in that provider's files or inside its marker block.
+    /// </summary>
+    [Fact]
+    public void ProviderNamesAreMarkedOrInProviderFiles()
+    {
+        var root = FindRepositoryRoot();
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "scripts", "database-providers.json")));
+        var manifestRoot = document.RootElement;
+        var providers = manifestRoot.GetProperty("providers").EnumerateObject()
+            .Select(provider => (
+                provider.Name,
+                Pattern: new Regex(provider.Value.GetProperty("leftoverPattern").GetString()!, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+                Paths: provider.Value.GetProperty("paths").EnumerateArray().Select(path => GlobToRegex(path.GetString()!)).ToArray(),
+                Packages: provider.Value.GetProperty("packages").EnumerateArray().Select(package => package.GetString()!).ToArray(),
+                Replacements: provider.Value.GetProperty("keepReplacements").EnumerateArray()
+                    .Select(entry => (Path: GlobToRegex(entry.GetProperty("path").GetString()!), Pattern: new Regex(entry.GetProperty("pattern").GetString()!, RegexOptions.CultureInvariant)))
+                    .ToArray()))
+            .ToArray();
+        var skipped = new[] { "leftoverScanExclusions", "templateOnly", "markerTooling" }
+            .SelectMany(name => manifestRoot.GetProperty(name).EnumerateArray())
+            .Select(entry => GlobToRegex(entry.GetString()!))
+            .ToArray();
+        var violations = new List<string>();
+
+        foreach (var file in EnumerateTextFiles(root))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (skipped.Any(pattern => pattern.IsMatch(relative)))
+            {
+                continue;
+            }
+
+            var candidates = providers.Where(provider => !provider.Paths.Any(path => path.IsMatch(relative))).ToArray();
+            if (candidates.Length == 0)
+            {
+                continue;
+            }
+
+            string? open = null;
+            var text = File.ReadAllText(file);
+            var lines = File.ReadAllLines(file);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var marker = MarkerPattern().Match(lines[index]);
+                if (marker.Success)
+                {
+                    open = marker.Groups["close"].Success ? null : marker.Groups["provider"].Value;
+                    continue;
+                }
+
+                foreach (var provider in candidates.Where(provider => open != provider.Name && provider.Pattern.IsMatch(lines[index])))
+                {
+                    // The script removes the removed provider's package lines and rewrites the kept provider's configuration.
+                    var keptReplacements = providers.Where(other => other.Name != provider.Name).Select(other => other.Replacements).ToArray();
+                    var handledByScript = provider.Packages.Any(package => lines[index].Contains(package, StringComparison.Ordinal))
+                        || RewrittenLines(text, relative, keptReplacements).Contains(index);
+                    if (!handledByScript)
+                    {
+                        violations.Add($"{relative}:{index + 1}: names {provider.Name} outside a <db:{provider.Name}> block: {lines[index].Trim()}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations.Take(50)));
+    }
+
+    // Zero-based lines covered by a keepReplacements match, which select-database-provider.ps1 rewrites for the kept provider.
+    private static HashSet<int> RewrittenLines(string text, string relative, (Regex Path, Regex Pattern)[][] replacements)
+    {
+        var covered = new HashSet<int>();
+        foreach (var (path, pattern) in replacements.SelectMany(group => group))
+        {
+            if (!path.IsMatch(relative))
+            {
+                continue;
+            }
+
+            foreach (Match match in pattern.Matches(text))
+            {
+                var first = text.AsSpan(0, match.Index).Count('\n');
+                var last = first + text.AsSpan(match.Index, match.Length).Count('\n');
+                for (var line = first; line <= last; line++)
+                {
+                    covered.Add(line);
+                }
+            }
+        }
+
+        return covered;
+    }
+
+    private static readonly string[] TextExtensions =
+    [
+        ".cs", ".csproj", ".props", ".targets", ".sln", ".slnx", ".json", ".yml", ".yaml", ".md", ".html", ".razor", ".css",
+        ".js", ".ts", ".ps1", ".sh", ".xml", ".config", ".http", ".xaml", ".manifest", ".bicep", ".bicepparam", ".example", ".sql", ".toml",
+    ];
+
+    private static readonly string[] ExcludedDirectories =
+        [".git", ".vs", ".idea", "bin", "obj", "node_modules", "Logs", "artifacts", "output", "tmp", "TestResults"];
+
+    private static IEnumerable<string> EnumerateTextFiles(string root)
+    {
+        var pending = new Stack<string>([root]);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            foreach (var child in Directory.EnumerateDirectories(current))
+            {
+                if (!ExcludedDirectories.Contains(Path.GetFileName(child), StringComparer.Ordinal))
+                {
+                    pending.Push(child);
+                }
+            }
+
+            foreach (var file in Directory.EnumerateFiles(current))
+            {
+                var name = Path.GetFileName(file);
+                var isLocalEnv = string.Equals(Path.GetRelativePath(root, file).Replace('\\', '/'), "ops/local/.env", StringComparison.Ordinal);
+                if (!isLocalEnv && (TextExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)
+                    || name is "Dockerfile" or "AGENTS.md" or "CLAUDE.md" or "GEMINI.md"))
+                {
+                    yield return file;
+                }
+            }
+        }
+    }
+
     private static IEnumerable<string> EnumerateSourceFiles(string root)
     {
         foreach (var scanned in ScannedRoots)
