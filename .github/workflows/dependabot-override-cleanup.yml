@@ -5,6 +5,10 @@ name: Dependabot Override Cleanup
 # with NU1013. This workflow strips the override from Dependabot pull requests so the central
 # version in Directory.Packages.props applies instead.
 #
+# Roslyn (Microsoft.CodeAnalysis.*) references are removed whole when the project did not have them
+# on the base branch: EF Core Design needs exact Roslyn versions, so a newer direct reference fails
+# restore with NU1608/NU1107. Other added references stay, because a security update may need them.
+#
 # It uses pull_request, not pull_request_target: GitHub restricts pull_request_target on public
 # repositories by default. A pull_request run that Dependabot starts gets a read-only GITHUB_TOKEN
 # and only Dependabot secrets, so DEPENDABOT_FIXUP_TOKEN must be a Dependabot secret. It never
@@ -53,11 +57,21 @@ jobs:
       - name: Strip VersionOverride
         id: strip
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          git fetch --quiet --depth=1 origin "$BASE_SHA"
           mapfile -t files < <(git ls-files '*.csproj' '*.props' '*.targets' | xargs -r grep -l 'VersionOverride' || true)
           for file in "${files[@]}"; do
             [ "$file" = "Directory.Packages.props" ] && continue
+            base_content="$(git show "$BASE_SHA:$file" 2>/dev/null || true)"
+            mapfile -t roslyn < <(sed -nE 's/^[[:space:]]*<PackageReference Include="(Microsoft\.CodeAnalysis\.[A-Za-z0-9.]+)"[^>]*VersionOverride="[^"]*"[^>]*\/>[[:space:]]*$/\1/p' "$file")
+            for package in "${roslyn[@]}"; do
+              grep -qF "Include=\"$package\"" <<< "$base_content" && continue
+              echo "Removing the added $package reference from $file"
+              sed -i -E "/<PackageReference Include=\"${package//./\\.}\"[^>]*VersionOverride=/d" "$file"
+            done
             echo "Stripping VersionOverride from $file"
             # Attribute form: <PackageReference Include="X" VersionOverride="1.2.3" />
             sed -i -E 's/[[:space:]]+VersionOverride="[^"]*"//g' "$file"
